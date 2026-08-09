@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "index.js",
+  "sourceRoot": "../../../../",
+  "sources": ["contracts/hello-world.compact"],
+  "names": [],
+  "mappings": ";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;EAAA;;;;;;;;;;;;;MAQA,AAAA,qBAEC;;;;;cAFoC,WAAmB;;;;;;;;;;;;;;;;;;yCAAnB,WAAmB;;;;;;;;;uDAAnB,WAAmB;;;OAEvD;;;;;;;;GACA;EAXD;;;;;;;;;;;;;;;;;;;;;;;;;;;;;IAMA;;;;;;;;;yEAAoC;;;;;;;GAKnC;EAPD,AAAA,oBAAsC;;0DAAtC,iBAAsC;;;;;;;;;;;;;;GAAA;EAItC,AAAA,wBAEC,4BAFoC,WAAmB;QAC5B,GAAgC;UAAxD,KAAY;mBAAY,GAAgC,IAAT,WAAS;IAAxD;;;;;;;2HAAA,KAAY;;yEAAA;;GACf;;;;;;;;;;;;;;;;IAJD;qCAAA;;;;;;;;;;;0GAAoC;KAAA;;;;;;;;;;;;"
+}
