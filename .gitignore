@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local env (Blockfrost project ID etc.) — never commit
+.env.local
+.env.*.local

@@ -1,28 +1,30 @@
 import { useEffect, useState } from 'react';
-import type { InitialAPI } from '@midnight-ntwrk/dapp-connector-api';
+import type { InitialAPI } from '@midnightntwrk/dapp-connector-api';
+import { findWallets } from '../lib/wallet';
 
-declare global {
-  interface Window {
-    midnight?: Record<string, InitialAPI>;
-  }
-}
-
-export interface DetectedWallet {
-  name: string;
-  api: InitialAPI;
-}
-
-export function useWalletDetection() {
-  const [wallets, setWallets] = useState<DetectedWallet[]>([]);
+/**
+ * Wallets inject window.midnight asynchronously (and Lace uses a fresh UUID
+ * key per page load), so poll briefly instead of reading once on mount.
+ */
+export function useWalletDetection(): InitialAPI[] {
+  const [wallets, setWallets] = useState<InitialAPI[]>([]);
 
   useEffect(() => {
-    const found: DetectedWallet[] = [];
-    if (window.midnight) {
-      for (const name of Object.keys(window.midnight)) {
-        found.push({ name, api: window.midnight[name] });
-      }
-    }
-    setWallets(found);
+    const scan = () =>
+      setWallets((prev) => {
+        const found = findWallets();
+        const same =
+          prev.length === found.length &&
+          prev.every((w, i) => w.rdns === found[i].rdns && w.name === found[i].name);
+        return same ? prev : found;
+      });
+    scan();
+    const timer = window.setInterval(scan, 500);
+    const stop = window.setTimeout(() => window.clearInterval(timer), 15_000);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(stop);
+    };
   }, []);
 
   return wallets;
