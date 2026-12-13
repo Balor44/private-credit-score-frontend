@@ -1,0 +1,68 @@
+// Credit-aware lending — Compact design contract (Ledger 9 era, uncompiled: see
+// credit-score.compact header for the toolchain-download blocker).
+//
+// Design: pooled markets like Kaskad (supply -> earn variable rate; lock collateral ->
+// borrow; utilization-curve rates; partial liquidations), plus the credit layer:
+// a borrower proves a tier band from credit-score.compact and the pool grants
+// higher LTV, a rate discount, and a capped undercollateralized credit line.
+//
+// What is intentionally NOT here yet (needs real token/oracle integration):
+//  - shielded/unshielded token transfers (CompactStandardLibrary token APIs)
+//  - price oracle attestations (mock oracle in the JS reference implementation)
+//  - interest index accounting (modelled in src/core.js accrue())
+// The JS reference implementation in src/core.js is the executable spec + test suite.
+
+pragma language_version >= 0.29;
+
+import CompactStandardLibrary;
+
+// Borrower proves tier privately; only the band (0..4) is disclosed to the pool.
+witness getTierBand(): Uint<8>;
+witness getNullifier(): Bytes<32>;
+
+// Public pool state (amounts in smallest unit; per-asset contracts in production).
+export ledger totalSupply: Counter;
+export ledger totalBorrow: Counter;
+export ledger reserves: Counter;
+// Per-nullifier position commitments (amounts stay private in production design;
+// public counters above keep pool solvency auditable).
+export ledger positions: Map<Bytes<32>, Boolean>;
+
+// Tier terms, scaled x100 (mirrors TIER_TERMS in src/core.js):
+// band 4 (A): +15 LTV, 30% rate discount, $500 credit line
+// band 3 (B): +10 LTV, 20% discount, $250 line
+// band 2 (C): +5 LTV, 10% discount, $100 line
+// band 1 (D): base terms, no line. band 0 (E/Unrated): -10 LTV, no line.
+circuit ltvBonusBps(band: Uint<8>): Uint<16> {
+  return band == 4 ? 1500 : band == 3 ? 1000 : band == 2 ? 500 : 0;
+}
+circuit creditLineUsd(band: Uint<8>): Uint<32> {
+  return band == 4 ? 500 : band == 3 ? 250 : band == 2 ? 100 : 0;
+}
+
+// Register a credit-attested borrower position. The lending pool reads the tier
+// band recorded by credit-score.compact for this nullifier (cross-contract read
+// in production; witness + band assert here for the design sketch).
+export circuit openPosition(): [] {
+  const band = getTierBand();
+  assert(band <= 4, "invalid tier band");
+  const nullifier = getNullifier();
+  assert(!positions.member(nullifier), "position already exists for nullifier");
+  positions.insert(disclose(nullifier), disclose(true));
+}
+
+// Borrow capacity check (USD, whole units):
+//   capacity = collateralUsd * (baseLtvBps + ltvBonusBps(band)) / 10000 + creditLineUsd(band)
+// The circuit asserts requested debt stays within capacity; token movement and
+// health-factor/liquidation logic follow src/core.js (partial liquidation,
+// 50% close factor, 5% bonus) once token + oracle APIs are wired.
+export circuit assertBorrowCapacity(
+  collateralUsd: Uint<64>,
+  baseLtvBps: Uint<16>,
+  requestedDebtUsd: Uint<64>
+): [] {
+  const band = getTierBand();
+  const capacity: Uint<64> =
+    collateralUsd * (baseLtvBps + ltvBonusBps(band)) / 10000 + creditLineUsd(band);
+  assert(requestedDebtUsd <= capacity, "exceeds credit-adjusted borrow capacity");
+}

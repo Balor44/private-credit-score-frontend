@@ -1,0 +1,122 @@
+// Private Credit Score v3 — Compact contract for Midnight (Ledger 9 era).
+// CROSS-CHAIN: witness inputs are aggregates over linked wallets on other chains
+// (Aave/Morpho/Compound/Spark, Kamino/MarginFi/Solend, Blend, Liqwid, Kaskad,
+// Midnight native). Trust seam: an attester (indexer today; Brevis/Axiom ZK
+// coprocessor for EVM history tomorrow) signs the snapshot root + freshness
+// epoch; the circuit asserts the snapshot is fresh and the attester is in the
+// registry before scoring. Linked addresses never appear on-chain — only a
+// commitment to the linked set. Score v2 factors (streak, HF discipline,
+// utilization, stablecoin/staking/governance, stability, liquidation recency,
+// freshness decay, per-chain volume caps) are pre-bucketed by the prover from
+// attested inputs and range-asserted below, mirroring src/core.js computeScoreV2.
+// Evolves Balor's original hello-world.compact (single boolean from a mocked score)
+// into a real scoring circuit: private witness inputs -> score computed IN-CIRCUIT ->
+// only the threshold verdict + tier band are disclosed. History never touches the chain.
+//
+// Compile (Compact toolchain 0.37.0, language 0.29):
+//   compact compile contracts/credit-score.compact contracts/managed/credit-score
+// NOTE: compile was attempted 2026-12-13; the toolchain download was DNS-blocked in the
+// build environment, so this source is uncompiled. Syntax follows the original repo's
+// working contract (pragma/witness/ledger/disclose) plus standard Map ledger state.
+
+pragma language_version >= 0.29;
+
+import CompactStandardLibrary;
+
+// ---- Private witness inputs (supplied by prover, never published) ----
+// Aggregated locally from protocol adapters (see src/core.js aggregateHistory).
+witness getLoansTaken(): Uint<32>;
+witness getLoansRepaidOnTime(): Uint<32>;
+witness getLatePayments(): Uint<32>;
+witness getLiquidations(): Uint<32>;
+witness getDefaults(): Uint<32>;
+// Pre-bucketed points for log-scale factors (volume/age/diversity/supply), each
+// range-asserted in-circuit below. Production version: attest these buckets via
+// signed protocol attestations so the prover cannot inflate them (see ARCHITECTURE).
+witness getVolumePoints(): Uint<16>;    // 0..110
+witness getAgePoints(): Uint<16>;       // 0..90
+witness getDiversityPoints(): Uint<16>; // 0..60
+witness getSupplyPoints(): Uint<16>;    // 0..70
+// Anti-sybil / anti-replay: nullifier = hash(userSecret, epoch, verifier), computed
+// by the prover; the circuit records it so one proof cannot be replayed.
+witness getNullifier(): Bytes<32>;
+// Cross-chain attestation seam (see header): snapshot root over normalized
+// per-chain histories, attester id, snapshot epoch, linked-chain count.
+witness getSnapshotRoot(): Bytes<32>;
+witness getAttesterId(): Uint<32>;
+witness getSnapshotEpoch(): Uint<32>;   // days since epoch of oldest snapshot
+witness getChainCount(): Uint<8>;
+witness getStreakPoints(): Uint<16>;    // 0..40
+witness getHealthPoints(): Uint<16>;    // 0..40 (avg/worst HF discipline)
+witness getStableStakingPoints(): Uint<16>; // 0..60 (stablecoin+staking+gov)
+witness getStabilityPoints(): Uint<16>; // 0..30
+
+// ---- Public ledger state (verdicts only, keyed by nullifier) ----
+export ledger verdicts: Map<Bytes<32>, Boolean>;
+export ledger tierBands: Map<Bytes<32>, Uint<8>>; // 0=Unrated/E 1=D 2=C 3=B 4=A
+export ledger proofCount: Counter;
+export ledger attesters: Map<Uint<32>, Boolean>; // registered snapshot attesters
+export ledger minSnapshotEpoch: Uint<32>;         // freshness floor (governance-set)
+
+// Score formula mirrors src/core.js computeScore (300..850).
+circuit computeScore(): Uint<16> {
+  const taken = getLoansTaken();
+  const repaid = getLoansRepaidOnTime();
+  assert(repaid <= taken, "repaid cannot exceed taken");
+
+  const volumePts = getVolumePoints();
+  const agePts = getAgePoints();
+  const divPts = getDiversityPoints();
+  const supplyPts = getSupplyPoints();
+  assert(volumePts <= 110, "volume points out of range");
+  assert(agePts <= 90, "age points out of range");
+  assert(divPts <= 60, "diversity points out of range");
+  assert(supplyPts <= 70, "supply points out of range");
+
+  // Repayment points 0..220 without division: cross-multiplied bound check is
+  // done by asserting repaid*220 >= repayPts*taken via witness-free arithmetic
+  // is not possible without a repayPts witness, so use tiered ratio bands:
+  const repayPts: Uint<16> =
+    taken == 0 ? 110 :
+    repaid == taken ? 220 :
+    repaid * 10 >= taken * 9 ? 198 :
+    repaid * 10 >= taken * 8 ? 176 :
+    repaid * 10 >= taken * 6 ? 132 :
+    repaid * 2 >= taken ? 110 : 55;
+
+  const penalties: Uint<32> =
+    getLiquidations() * 55 + getDefaults() * 90 + getLatePayments() * 18;
+
+  assert(attesters.member(getAttesterId()), "unregistered snapshot attester");
+  assert(getSnapshotEpoch() >= minSnapshotEpoch, "snapshot too stale: refresh cross-chain history");
+  assert(getChainCount() <= 16, "chain count out of range");
+  const streakPts = getStreakPoints();
+  const healthPts = getHealthPoints();
+  const stableStakingPts = getStableStakingPoints();
+  const stabilityPts = getStabilityPoints();
+  assert(streakPts <= 40, "streak points out of range");
+  assert(healthPts <= 40, "health points out of range");
+  assert(stableStakingPts <= 60, "stable/staking points out of range");
+  assert(stabilityPts <= 30, "stability points out of range");
+  // v2 buckets are scaled into the same 300..850 envelope as core.js (which
+  // caps the total); circuit keeps the cap below.
+  const raw: Uint<32> = 300 + repayPts + volumePts + agePts + divPts + supplyPts
+    + streakPts + healthPts + stableStakingPts + stabilityPts;
+  const score: Uint<32> = raw > penalties + 300 ? raw - penalties : 300;
+  return score > 850 ? 850 : (score as Uint<16>);
+}
+
+circuit tierBand(score: Uint<16>): Uint<8> {
+  return score >= 750 ? 4 : score >= 680 ? 3 : score >= 600 ? 2 : score >= 500 ? 1 : 0;
+}
+
+// Prove score >= threshold. Discloses ONLY the boolean verdict and tier band,
+// recorded against the nullifier. Replaying the same nullifier reverts.
+export circuit proveCreditworthiness(threshold: Uint<16>): [] {
+  const nullifier = getNullifier();
+  assert(!verdicts.member(nullifier), "nullifier already used: proof replay rejected");
+  const score = computeScore();
+  verdicts.insert(disclose(nullifier), disclose(score >= threshold));
+  tierBands.insert(disclose(nullifier), disclose(tierBand(score)));
+  proofCount.increment(1);
+}

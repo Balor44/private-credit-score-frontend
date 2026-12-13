@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Midnight Private Credit — score privately, borrow on your reputation</title>
+<style>
+  /* Balor's original frontend design tokens (private-credit-score-frontend/src/index.css) */
+  :root{--bg:#0b0e1a;--surface:#141826;--surface2:#1a1f33;--line:rgba(255,255,255,.10);--text:#e8e6f0;--muted:#8b8fa3;
+    --accent:#7c5cff;--accent2:#38e5c0;--good:#38e5c0;--warn:#fbbf24;--bad:#f87171}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);
+    font-family:'Inter',system-ui,sans-serif}
+  header{position:sticky;top:0;background:rgba(11,10,20,.92);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);z-index:5}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+  .bar{display:flex;align-items:center;gap:16px;padding:14px 0;flex-wrap:wrap}
+  .logo{width:36px;height:36px;border-radius:10px;background:var(--accent);color:var(--bg);
+    display:grid;place-items:center;font-weight:800}
+  h1{font-size:19px;margin:0} .sub{color:var(--muted);font-size:12.5px}
+  .spacer{flex:1}
+  .pill{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12.5px;color:var(--muted)}
+  .pill b{color:var(--accent2)}
+  main{padding:26px 0 60px}
+  .hero h2{font-size:34px;line-height:1.15;margin:6px 0 10px;max-width:720px}
+  .hero p{color:var(--muted);max-width:720px;line-height:1.55;margin:0 0 8px}
+  .badge{display:inline-block;background:transparent;color:var(--accent);border:1px solid var(--line);font-family:ui-monospace,Menlo,monospace;letter-spacing:.12em;
+    padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600;letter-spacing:.04em}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}.hero h2{font-size:27px}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:32px}
+  .card h3{margin:0 0 4px;font-size:16px} .card .hint{color:var(--muted);font-size:12.5px;line-height:1.5}
+  .full{grid-column:1/-1}
+  label{font-size:12.5px;color:var(--muted);display:block;margin:12px 0 6px}
+  select,input{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);
+    border-radius:6px;padding:10px 12px;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+  button{background:var(--accent);color:var(--bg);border:0;border-radius:6px;padding:10px 16px;
+    font-weight:700;cursor:pointer;font-size:13.5px}
+  button:hover{filter:brightness(1.1)} button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  button.small{padding:7px 11px;font-size:12.5px}
+  .row{display:flex;gap:10px;align-items:end;flex-wrap:wrap} .row>*{flex:1} .row button{flex:0 0 auto}
+  .gauge{display:flex;align-items:center;gap:20px;margin:14px 0}
+  .ring{width:128px;height:128px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;
+    background:conic-gradient(var(--accent) calc(var(--p)*1%),var(--surface2) 0)}
+  .ring .inner{width:102px;height:102px;border-radius:50%;background:var(--surface);display:grid;place-items:center;text-align:center}
+  .score{font-size:30px;font-weight:800;line-height:1} .tier{font-size:12px;color:var(--accent2);font-weight:700;letter-spacing:.08em}
+  .factor{margin:10px 0} .factor .top{display:flex;justify-content:space-between;font-size:13px}
+  .factor .detail{color:var(--muted);font-size:12px}
+  .track{height:7px;background:var(--surface2);border-radius:99px;margin-top:5px;overflow:hidden}
+  .fill{height:100%;background:var(--accent);border-radius:99px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}
+  th{color:var(--muted);text-align:left;font-weight:600;padding:8px 6px;border-bottom:1px solid var(--line)}
+  td{padding:9px 6px;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:top}
+  .num{font-variant-numeric:tabular-nums;text-align:right} th.num{text-align:right}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+  @media(max-width:860px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:13px}
+  .kpi .v{font-size:19px;font-weight:800} .kpi .k{color:var(--muted);font-size:11.5px;margin-top:2px}
+  .good{color:var(--good)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+  .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all}
+  .msg{margin-top:12px;font-size:13px;padding:11px 13px;border-radius:10px;display:none;line-height:1.5}
+  .msg.ok{display:block;background:#0d2b21;color:#a7f3d0;border:1px solid #14532d}
+  .msg.err{display:block;background:#33141a;color:#fecaca;border:1px solid #7f1d1d}
+  .events{font-size:12.5px;color:var(--muted);max-height:190px;overflow:auto;margin-top:10px}
+  .events div{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+  .terms{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+  @media(max-width:640px){.terms{grid-template-columns:1fr}}
+  footer{color:var(--muted);font-size:12.5px;line-height:1.6;border-top:1px solid var(--line);padding:22px 0 40px}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="logo">M</div>
+  <div><h1>Midnight Private Credit</h1><div class="sub">Private credit score + credit-aware lending</div></div>
+  <div class="spacer"></div>
+  <span class="pill" id="walletPill">Wallet: checking…</span>
+  <span class="pill"><b>Demo mode</b> · mock data · no real funds</span>
+</div></header>
+
+<main class="wrap">
+  <section class="hero" style="max-width:512px;margin:24px auto 8px;text-align:left">
+    <p class="mono" style="color:var(--accent);letter-spacing:.18em;text-transform:uppercase;font-size:12px;margin:0 0 12px">Built on Midnight</p>
+    <h2 style="font-size:36px;font-weight:600;margin:0 0 8px">Private Credit Score</h2>
+    <p>Prove you clear a lending threshold, without revealing your actual score.
+       Now cross-chain: link your wallets, aggregate repayment history from Aave, Morpho,
+       Kamino, Blend and more — scored privately, only your tier band is disclosed.
+       Better tiers unlock higher LTV, lower borrow rates, and a capped credit line.</p>
+    <p class="hint" style="color:var(--muted);font-size:12.5px">Honest labels: cross-chain histories and prices below are
+       <b>mock/seeded</b> — Midnight mainnet is live, but no established lending protocol with readable borrower
+       history exists there yet. Adapters are ready for real protocols to plug in.</p>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h3>1 · Your private credit score</h3>
+      <p class="hint">Pick a demo persona. In production this history is aggregated locally from protocol
+         adapters and scored inside a Compact ZK circuit.</p>
+      <label for="persona">Demo persona</label>
+      <select id="persona"></select>
+      <div class="gauge">
+        <div class="ring" id="ring" style="--p:0"><div class="inner"><div>
+          <div class="score" id="scoreVal">—</div><div class="tier" id="tierVal">UNRATED</div>
+        </div></div></div>
+        <div>
+          <div class="hint" id="scoreSummary"></div>
+          <button class="ghost small" id="toggleScore" style="margin-top:10px">Hide score (what lenders see)</button>
+        </div>
+      </div>
+      <div id="factors"></div>
+    </section>
+
+    <section class="card">
+      <h3>2 · Selective disclosure proof</h3>
+      <p class="hint">Prove “score ≥ threshold” without revealing the score. On Midnight this is the
+         <span class="mono">proveCreditworthiness</span> Compact circuit + local proof server; here it is a
+         demo attestation with a nullifier that blocks replay.</p>
+      <label for="threshold">Lender threshold</label>
+      <div class="row">
+        <select id="threshold"><option>500</option><option>600</option><option selected>680</option><option>750</option></select>
+        <button id="proveBtn">Generate proof</button>
+      </div>
+      <div class="msg" id="proofMsg"></div>
+      <div class="terms" id="terms"></div>
+    </section>
+
+    <section class="card full">
+      <h3>History across chains &amp; protocols <span class="badge">MOCK ADAPTERS</span></h3>
+      <p class="hint">Seeded detailed histories simulating what adapters will read from Aave/Morpho (subgraphs + public APIs), Kamino/MarginFi (Solana RPC), Blend (Soroban RPC), Liqwid (Cardano indexers), Kaskad (subgraph) and Midnight (indexer).</p>
+      <div id="history"></div>
+    </section>
+
+    <section class="card full">
+      <h3>Cross-chain credit <span class="badge">MOCK ADAPTERS · REAL SOURCES IN README</span></h3>
+      <p class="hint">Link wallets by signing a challenge on each chain (demo signature here; EIP-191 / ed25519 in production).
+         Only linked wallets count — unlinked history is excluded, duplicates counted once.
+         Score v2 adds streaks, health-factor discipline, utilization, stablecoin supply, staking/governance,
+         balance stability, liquidation recency and snapshot freshness, with per-chain volume caps against wash-borrowing.</p>
+      <div id="wallets" style="margin-top:12px"></div>
+      <div class="msg" id="linkMsg"></div>
+      <div id="xchain"></div>
+      <div id="snapshot" class="hint" style="margin-top:10px"></div>
+    </section>
+
+    <section class="card full">
+      <h3>3 · Lending markets <span class="badge">KASKAD-STYLE POOLS + CREDIT LAYER</span></h3>
+      <p class="hint">Supply to earn, borrow against collateral — your tier adjusts LTV and rate live.
+         Mock oracle prices; simulate a shock to see liquidations.</p>
+      <div id="markets"></div>
+      <div class="row" style="margin-top:14px">
+        <div><label>Asset</label><select id="actAsset"><option>NIGHT</option><option>tUSD</option><option>DUST</option></select></div>
+        <div><label>Amount</label><input id="actAmount" type="number" value="1000" min="0" step="any"></div>
+        <button data-act="supply">Supply</button>
+        <button data-act="borrow">Borrow</button>
+        <button data-act="repay" class="ghost">Repay</button>
+        <button data-act="withdraw" class="ghost">Withdraw</button>
+      </div>
+      <div class="msg" id="actMsg"></div>
+      <div class="kpis" id="positionKpis"></div>
+      <div id="positionDetail" class="hint" style="margin-top:10px"></div>
+    </section>
+
+    <section class="card">
+      <h3>Risk lab</h3>
+      <p class="hint">A seeded borrower (“risky-rider”, tier D) sits near liquidation. Shock the mock
+         NIGHT price, accrue interest, then liquidate partially (50% close, 5% bonus).</p>
+      <div class="kpis" style="grid-template-columns:1fr 1fr" id="riskKpis"></div>
+      <div class="row" style="margin-top:14px">
+        <button id="shockBtn" class="ghost">NIGHT −30%</button>
+        <button id="accrueBtn" class="ghost">Accrue 30 days</button>
+        <button id="liquidateBtn">Liquidate risky-rider</button>
+      </div>
+      <div class="msg" id="riskMsg"></div>
+    </section>
+
+    <section class="card">
+      <h3>Activity</h3>
+      <p class="hint">Every action in this demo session.</p>
+      <div class="events" id="events"></div>
+    </section>
+  </div>
+</main>
+
+<footer><div class="wrap">
+  Demo/testnet only — mock protocols, mock prices, no real funds, not financial advice.
+  Real deployment path: compile the Compact contracts (toolchain 0.37.0), run a local proof server,
+  connect Lace, deploy to Preprod, then wire real protocol adapters + oracle. See README / ARCHITECTURE in the repo folder.
+</div></footer>
+
+<script type="module">
+import { PERSONAS, MOCK_PROTOCOLS, ASSETS, computeScore, computeScoreV2, termsForTier, proveThreshold,
+         AttestationRegistry, seedMarket, CROSSCHAIN_PERSONAS, CROSSCHAIN_ADAPTERS, linkedHistories,
+         createLinkChallenge, signLinkDemo, verifyLinkDemo, makeSnapshotAttestation } from '/src/core.js';
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n, d=2) => Number(n).toLocaleString(undefined,{maximumFractionDigits:d,minimumFractionDigits:d});
+let personaId = 'ada', hideScore = false;
+const xpersonas = structuredClone(CROSSCHAIN_PERSONAS);
+const market = seedMarket();
+const registry = new AttestationRegistry();
+let epochCounter = 1;
+
+for (const [id,p] of Object.entries(PERSONAS)) {
+  const o=document.createElement('option'); o.value=id; o.textContent=p.label; $('persona').appendChild(o);
+}
+$('persona').onchange = () => { personaId = $('persona').value; render(); };
+$('toggleScore').onclick = () => { hideScore=!hideScore;
+  $('toggleScore').textContent = hideScore ? 'Show my score' : 'Hide score (what lenders see)'; render(); };
+
+// Lace / Midnight wallet detection (demo mode works regardless)
+const lace = window.midnight && (window.midnight.mnLace || Object.values(window.midnight)[0]);
+$('walletPill').innerHTML = lace ? 'Wallet: <b>Lace detected</b> (demo still local)' : 'Wallet: no Lace detected — demo mode';
+
+function current() {
+  const persona = PERSONAS[personaId];
+  const histories = linkedHistories(xpersonas[personaId]);
+  const result = computeScoreV2(histories);
+  const midnightOnly = computeScore(persona.histories);
+  market.position(personaId, result.tier);
+  return { persona, histories, midnightOnly, ...result };
+}
+function msg(id, text, ok=true){ const el=$(id); el.className='msg '+(ok?'ok':'err'); el.innerHTML=text; }
+
+$('proveBtn').onclick = () => {
+  const { score, tier } = current();
+  const threshold = Number($('threshold').value);
+  const att = proveThreshold({ score, threshold, secret: personaId+'-demo-secret',
+    epoch: 'epoch-'+epochCounter, verifier: 'lending-pool' });
+  try {
+    registry.submit(att);
+    msg('proofMsg', `<b>${att.eligible ? 'Eligible' : 'Not eligible'}</b> — proved score ${att.eligible?'≥':'<'} ${threshold}.<br>
+      Lender sees only: tier band <b>${tier}</b>, verdict, nullifier <span class="mono">${att.nullifier}</span>.<br>
+      Score and history never left this browser. (Try again: same epoch+verifier replays are rejected; epoch bumps after each proof.)`);
+    epochCounter++;
+  } catch(e){ msg('proofMsg', e.message, false); }
+  render();
+};
+
+document.querySelectorAll('[data-act]').forEach(btn => btn.onclick = () => {
+  const sym = $('actAsset').value, amount = Number($('actAmount').value);
+  try {
+    market[btn.dataset.act](personaId, sym, amount);
+    msg('actMsg', `${btn.dataset.act} ${fmt(amount)} ${sym} done.`);
+  } catch(e){ msg('actMsg', e.message, false); }
+  render();
+});
+$('shockBtn').onclick = () => { market.shockPrice('NIGHT', -0.30); msg('riskMsg','Mock oracle shocked: NIGHT −30%.'); render(); };
+$('accrueBtn').onclick = () => { market.accrue(30); msg('riskMsg','Accrued 30 days of interest.'); render(); };
+$('liquidateBtn').onclick = () => {
+  try { const r = market.liquidate(personaId, 'risky-rider', 'tUSD', 1e9);
+    msg('riskMsg', `Liquidated: repaid ${fmt(r.repaid)} tUSD, seized ${fmt(r.seized,4)} ${r.seizedSymbol ?? '—'}${r.badDebtUsd>0.01?`, bad debt $${fmt(r.badDebtUsd)}`:''}.`);
+  } catch(e){ msg('riskMsg', e.message, false); }
+  render();
+};
+
+function render() {
+  const { persona, histories, midnightOnly, score, tier, aggregate, factors } = current();
+  const terms = termsForTier(tier);
+  $('scoreVal').textContent = hideScore || score==null ? '•••' : score;
+  $('tierVal').textContent = 'TIER ' + tier.toUpperCase();
+  $('ring').style.setProperty('--p', score==null ? 0 : ((score-300)/550*100).toFixed(0));
+  $('scoreSummary').innerHTML = score==null
+    ? 'No history yet — standard overcollateralized terms only, no credit line. Borrow small, repay on time, build the score.'
+    : `Cross-chain v2: ${aggregate.loansRepaidOnTime}/${aggregate.loansTaken} loans on time · ${aggregate.chainCount} chains · ${aggregate.protocolsUsed} protocols · ${aggregate.liquidations} liquidations · oldest wallet ${aggregate.walletAgeDays} days. Midnight-only: ${midnightOnly.score ?? 'Unrated'}.`;
+  $('factors').innerHTML = factors.map(f => `
+    <div class="factor"><div class="top"><span>${f.name}</span><b class="${f.points<0?'bad':''}">${f.points>0?'+':''}${f.points}${f.max?' / '+f.max:''}</b></div>
+    <div class="detail">${f.detail}</div>
+    ${f.max?`<div class="track"><div class="fill" style="width:${Math.max(0,f.points/f.max*100)}%"></div></div>`:''}</div>`).join('')
+    || '<p class="hint">No factors yet.</p>';
+
+  $('terms').innerHTML = `
+    <div class="kpi"><div class="v">${terms.ltvBonus>=0?'+':''}${(terms.ltvBonus*100).toFixed(0)}%</div><div class="k">LTV bonus (tier ${tier})</div></div>
+    <div class="kpi"><div class="v">${terms.rateDiscount>=0?'−':'+'}${Math.abs(terms.rateDiscount*100).toFixed(0)}%</div><div class="k">Borrow rate adjustment</div></div>
+    <div class="kpi"><div class="v">$${terms.creditLineUsd}</div><div class="k">Undercollateralized credit line</div></div>`;
+
+  const adapterOf = id => CROSSCHAIN_ADAPTERS.find(a=>a.id===id);
+  $('wallets').innerHTML = xpersonas[personaId].wallets.map((w,i)=>`
+    <div class="row" style="align-items:center;margin:6px 0">
+      <div><b>${w.chain}</b> <span class="mono">${w.address}</span>
+        <span class="badge">${w.linked?'LINKED ✓':'NOT LINKED'}</span></div>
+      ${w.linked?'':`<button class="small" data-link="${i}">Sign &amp; link wallet</button>`}
+    </div>`).join('');
+  document.querySelectorAll('[data-link]').forEach(btn=>btn.onclick=()=>{
+    const w = xpersonas[personaId].wallets[Number(btn.dataset.link)];
+    const challenge = createLinkChallenge(PERSONAS[personaId].address, 'demo-'+Date.now());
+    const link = signLinkDemo(challenge, w.chain, w.address, personaId+'-demo-secret');
+    if (verifyLinkDemo(link, personaId+'-demo-secret')) {
+      w.linked = true;
+      msg('linkMsg', `Linked ${w.chain} wallet <span class="mono">${w.address}</span> — ownership proven by signature, address itself stays private on Midnight (only a commitment is recorded). Score recomputed with its history.`);
+    }
+    render();
+  });
+  $('history').innerHTML = histories.length ? `<table><tr><th>Chain · Protocol (mock)</th><th class="num">Loans</th>
+    <th class="num">On time / streak</th><th class="num">Liquidations</th><th class="num">Borrowed</th>
+    <th class="num">Supplied</th><th class="num">Util.</th><th class="num">Avg / worst HF</th><th class="num">Age</th></tr>
+    ${histories.map(h=>`<tr><td><b>${h.chain}</b> · ${adapterOf(h.protocolId)?.protocol ?? h.protocolId}<br><span class="hint mono">${h.address}</span></td>
+      <td class="num">${h.loansTaken}</td><td class="num">${h.loansRepaidOnTime} / ${h.repaymentStreak}</td>
+      <td class="num ${h.liquidations?'bad':''}">${h.liquidations}${h.lastLiquidationDaysAgo!=null?`<br><span class="hint">${h.lastLiquidationDaysAgo}d ago</span>`:''}</td>
+      <td class="num">$${fmt(h.borrowedVolumeUsd,0)}</td><td class="num">$${fmt(h.suppliedVolumeUsd,0)}</td>
+      <td class="num">${h.utilizationPct}%</td>
+      <td class="num">${h.avgHealthFactor?.toFixed(2) ?? '—'} / ${h.minHealthFactor?.toFixed(2) ?? '—'}</td>
+      <td class="num">${h.walletAgeDays}d</td></tr>`).join('')}</table>`
+    : '<p class="hint">No linked cross-chain history yet. Link a wallet above to import its history.</p>';
+  const att = histories.length ? makeSnapshotAttestation(histories) : null;
+  $('snapshot').innerHTML = att ? `Snapshot attestation (demo): root <span class="mono">${att.snapshotRoot}</span> ·
+    chains ${att.chains.join(', ')} · oldest snapshot ${att.maxSnapshotAgeDays}d ·
+    Midnight-only score would be <b>${midnightOnly.score ?? 'Unrated'}</b> vs cross-chain <b>${score ?? 'Unrated'}</b>.` : '';
+  $('xchain').innerHTML = '';
+
+  $('markets').innerHTML = `<table><tr><th>Asset</th><th class="num">Mock price</th><th class="num">Supplied</th>
+    <th class="num">Borrowed</th><th class="num">Utilization</th><th class="num">Supply APY</th>
+    <th class="num">Borrow APR (your tier)</th><th class="num">Max LTV (your tier)</th></tr>
+    ${Object.values(ASSETS).map(a=>{ const pool=market.pools[a.symbol]; const r=market.rates(a.symbol,tier);
+      const ltv=Math.max(0,Math.min(.92,a.baseLtv+terms.ltvBonus));
+      return `<tr><td><b>${a.symbol}</b><br><span class="hint">${a.name}</span></td>
+      <td class="num">$${fmt(market.prices[a.symbol],4)}</td><td class="num">${fmt(pool.totalSupply,0)}</td>
+      <td class="num">${fmt(pool.totalBorrow,0)}</td><td class="num">${fmt(r.utilization*100,1)}%</td>
+      <td class="num good">${fmt(r.supplyApr*100)}%</td><td class="num">${a.canBorrow?fmt(r.borrowApr*100)+'%':'—'}</td>
+      <td class="num">${fmt(ltv*100,0)}%</td></tr>`}).join('')}</table>`;
+
+  const hf = market.healthFactor(personaId);
+  const pos = market.position(personaId);
+  $('positionKpis').innerHTML = `
+    <div class="kpi"><div class="v">$${fmt(market.collateralUsd(personaId))}</div><div class="k">Your collateral</div></div>
+    <div class="kpi"><div class="v">$${fmt(market.debtUsd(personaId))}</div><div class="k">Your debt</div></div>
+    <div class="kpi"><div class="v">$${fmt(market.borrowCapacityUsd(personaId))}</div><div class="k">Borrow capacity (tier ${tier})</div></div>
+    <div class="kpi"><div class="v ${hf===Infinity?'good':hf<1?'bad':hf<1.3?'warn':'good'}">${hf===Infinity?'∞':fmt(hf)}</div><div class="k">Health factor</div></div>`;
+  const bal = o => Object.entries(o).filter(([,v])=>v>0.0001).map(([s,v])=>`${fmt(v,4)} ${s}`).join(' · ') || 'none';
+  $('positionDetail').textContent = `Supplied: ${bal(pos.supplied)} | Borrowed: ${bal(pos.borrowed)}`;
+
+  const rhf = market.healthFactor('risky-rider');
+  $('riskKpis').innerHTML = `
+    <div class="kpi"><div class="v ${rhf<1?'bad':'warn'}">${fmt(rhf)}</div><div class="k">risky-rider health factor</div></div>
+    <div class="kpi"><div class="v">$${fmt(market.prices.NIGHT,4)}</div><div class="k">Mock NIGHT price</div></div>`;
+
+  $('events').innerHTML = market.events.slice(0,30).map(e=>`<div><b>${e.type}</b> — ${e.detail}</div>`).join('');
+}
+render();
+</script>
+</body>
+</html>

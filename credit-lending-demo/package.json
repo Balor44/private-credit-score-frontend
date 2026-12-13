@@ -1,0 +1,13 @@
+{
+  "name": "midnight-private-credit-lending",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Private credit score + credit-aware lending on Midnight (demo/testnet, mock protocols and prices labelled)",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/core.test.js",
+    "compile:compact": "compact compile contracts/credit-score.compact contracts/managed/credit-score"
+  },
+  "engines": { "node": ">=20" }
+}
