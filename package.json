@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@midnight-ntwrk/compact-runtime": "0.22.0",
     "@midnightntwrk/dapp-connector-api": "4.1.0",
     "@midnightntwrk/midnight-js-contracts": "6.0.0",
     "@midnightntwrk/midnight-js-dapp-connector-proof-provider": "6.0.0",
