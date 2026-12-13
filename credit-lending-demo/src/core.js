@@ -547,3 +547,48 @@ export function computeScoreV2(histories) {
   score = Math.max(300, Math.min(850, Math.round(score)));
   return { score, tier: tierForScore(score), aggregate:a, factors, version:2 };
 }
+
+// ---------- Wallet linking helpers (v3, pure/testable) ----------
+export function shortenAddress(addr) {
+  if (!addr || addr.length <= 13) return addr || '';
+  return addr.slice(0, 6) + '…' + addr.slice(-4);
+}
+export function validateAddress(chain, addr) {
+  const a = (addr || '').trim();
+  if (!a) return { ok: false, error: 'Enter an address' };
+  if (chain === 'EVM') return /^0x[0-9a-fA-F]{40}$/.test(a)
+    ? { ok: true, address: a } : { ok: false, error: 'EVM address must be 0x + 40 hex characters' };
+  if (chain === 'Solana') return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a)
+    ? { ok: true, address: a } : { ok: false, error: 'Solana address must be 32–44 base58 characters' };
+  if (chain === 'Stellar') return /^G[A-Z2-7]{55}$/.test(a)
+    ? { ok: true, address: a } : { ok: false, error: 'Stellar address starts with G, 56 characters' };
+  if (chain === 'Cardano') return /^addr1[0-9a-z]{20,}$/.test(a)
+    ? { ok: true, address: a } : { ok: false, error: 'Cardano address starts with addr1' };
+  if (chain === 'Kaspa') return /^kaspa:[0-9a-z]{20,}$/.test(a)
+    ? { ok: true, address: a } : { ok: false, error: 'Kaspa address starts with kaspa:' };
+  return a.length >= 8 ? { ok: true, address: a } : { ok: false, error: 'Address too short' };
+}
+// Convert REAL Morpho public-API positions into a normalized history.
+// Only fields actually present are used; absent USD fields stay 0 and the UI
+// labels this "real positions, derived history" — never invented repayments.
+export function morphoPositionsToHistory(data, address) {
+  const positions = Array.isArray(data) ? data : (data?.data ?? []);
+  const num = (o, keys) => { for (const k of keys) { const v = Number(o?.[k]); if (Number.isFinite(v) && v > 0) return v; } return 0; };
+  let debt = 0, collateral = 0, supplied = 0;
+  for (const p of positions) {
+    debt += num(p, ['borrowAssetsUsd','borrowedUsd','debtUsd','borrowAssetsUSD']);
+    collateral += num(p, ['collateralUsd','collateralAssetsUsd','collateralUSD']);
+    supplied += num(p, ['supplyAssetsUsd','suppliedUsd','supplyUsd','supplyAssetsUSD']);
+  }
+  return { protocolId: 'morpho-blue', chain: 'EVM', address, real: true,
+    loansTaken: positions.length, loansRepaidOnTime: 0, latePayments: 0,
+    liquidations: 0, defaults: 0, borrowedVolumeUsd: debt,
+    suppliedVolumeUsd: supplied + collateral, currentDebtUsd: debt,
+    currentCollateralUsd: collateral,
+    utilizationPct: collateral > 0 ? Math.min(100, Math.round(debt / collateral * 100)) : 0,
+    minHealthFactor: null, avgHealthFactor: null, repaymentStreak: 0,
+    lastLiquidationDaysAgo: null, stablecoinSuppliedUsd: 0, stakingUsd: 0,
+    governanceVotes: 0, balanceStability: 0.5, walletAgeDays: 0,
+    firstSeenDaysAgo: 0, activeMonths: 0, snapshotAgeDays: 0,
+    positionCount: positions.length };
+}

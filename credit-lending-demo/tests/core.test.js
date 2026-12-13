@@ -215,3 +215,18 @@ test('richer factors present and adapters carry real data-source roadmap', () =>
   assert.ok(CROSSCHAIN_ADAPTERS.length >= 10);
   assert.ok(CROSSCHAIN_ADAPTERS.every(a => a.mock && a.dataSource && a.keyRequirement));
 });
+
+import { validateAddress, shortenAddress, morphoPositionsToHistory } from '../src/core.js';
+test('wallet address validation per chain', () => {
+  assert.ok(validateAddress('EVM', '0x' + 'a'.repeat(40)).ok);
+  assert.ok(!validateAddress('EVM', '0x123').ok);
+  assert.ok(validateAddress('Solana', '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU').ok);
+  assert.ok(!validateAddress('Stellar', 'GABC').ok);
+  assert.equal(shortenAddress('0x1234567890abcdef'), '0x1234…cdef');
+});
+test('morpho real positions convert without inventing repayments', () => {
+  const h = morphoPositionsToHistory({ data: [{ borrowAssetsUsd: 1000, collateralUsd: 2000 }] }, '0xabc');
+  assert.equal(h.real, true); assert.equal(h.positionCount, 1);
+  assert.equal(h.currentDebtUsd, 1000); assert.equal(h.loansRepaidOnTime, 0);
+  assert.equal(morphoPositionsToHistory({ data: [] }, '0xabc').positionCount, 0);
+});
