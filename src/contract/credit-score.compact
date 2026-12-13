@@ -1,0 +1,17 @@
+pragma language_version 0.29;
+
+import CompactStandardLibrary;
+
+// Public ledger state: only the boolean outcome is ever disclosed on-chain.
+// The repayment score itself is supplied by a witness and never leaves the
+// browser that runs the circuit.
+export ledger creditworthy: Boolean;
+
+// Private witness: the DApp returns the user's score from local private
+// state. It is used inside the proof only.
+witness getRepaymentScore(): Uint<16>;
+
+// Prove score >= threshold and publish only that boolean.
+export circuit checkCreditworthiness(threshold: Uint<16>): [] {
+  creditworthy = disclose(getRepaymentScore() >= threshold);
+}

@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // src/contract/managed is Compact compiler output — do not lint or edit it.
+  globalIgnores(['dist', 'src/contract/managed']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

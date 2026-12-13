@@ -1,28 +1,16 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { nodePolyfills } from 'vite-plugin-node-polyfills';
 
 export default defineConfig({
-  plugins: [
-    react(),
-    tailwindcss(),
-    nodePolyfills({
-      globals: {
-        Buffer: true,
-        global: true,
-        process: true,
-      },
-    }),
-  ],
+  plugins: [react(), tailwindcss()],
   optimizeDeps: {
+    // Vite's dev server pre-bundles dependencies, which breaks the start-up
+    // order of these WebAssembly packages (Ledger 9 / onchain runtime v4).
+    // Excluding them keeps it intact — see the Midnight browser-DApp guide.
     exclude: [
-      '@midnight-ntwrk/ledger-v8',
-      '@midnight-ntwrk/onchain-runtime-v3',
-      '@midnight-ntwrk/compact-runtime',
-      '@midnight-ntwrk/zkir-v2',
+      '@midnightntwrk/ledger-v9',
+      '@midnightntwrk/onchain-runtime-v4',
     ],
-    include: ['object-inspect'],
   },
 });
-
