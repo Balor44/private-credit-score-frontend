@@ -55,12 +55,14 @@ function parseUint16(label: string, value: string): number {
   return n;
 }
 
+// Original Midnight Credit (PR #1) design language: navy #0b0e1a, surface
+// #141826, violet accent, mint verified, pill buttons, 16px cards.
 const inputClass =
-  'w-full bg-[var(--color-bg)] border border-white/10 rounded-md px-3 py-2.5 font-mono text-base outline-none focus:border-[var(--color-accent)]';
+  'w-full min-h-[52px] bg-[#0b0e1a] border border-white/10 rounded-xl px-4 font-mono text-base outline-none focus:border-[#7c5cff] transition';
 const primaryClass =
-  'w-full bg-[var(--color-accent)] text-white rounded-md py-3 font-medium hover:opacity-90 transition disabled:opacity-50';
+  'w-full min-h-[52px] bg-[#7c5cff] text-white rounded-full px-5 font-semibold inline-flex items-center justify-center transition active:scale-[.98] disabled:opacity-50';
 const secondaryClass =
-  'w-full border border-white/20 rounded-md py-3 font-medium hover:border-white/40 transition disabled:opacity-50';
+  'w-full min-h-[52px] bg-[#1a1f33] border border-white/10 text-[#e8e6f0] rounded-full px-5 font-semibold inline-flex items-center justify-center transition active:scale-[.98] disabled:opacity-50';
 
 function App() {
   const { wallets, scanDone } = useWalletDetection();
@@ -261,19 +263,85 @@ function App() {
       setNotice('Done. The public boolean was updated; your score stayed private.');
     });
 
-  return (
-    <div className="min-h-screen flex items-start sm:items-center justify-center px-4 sm:px-6 py-10 sm:py-16">
-      <div className="w-full max-w-lg">
-        <p className="font-mono text-xs tracking-widest uppercase text-[var(--color-accent)] mb-3">
-          Built on Midnight · Ledger 9
-        </p>
-        <h1 className="text-3xl sm:text-4xl font-semibold mb-2">Private Credit Score</h1>
-        <p className="text-[var(--color-muted)] mb-8">
-          Prove you clear a lending threshold, without revealing your actual score.
-          Only the yes/no result goes on-chain.
-        </p>
+  const scoreNum = Number(privateScore);
+  const ringPct = Number.isFinite(scoreNum)
+    ? Math.min(1, Math.max(0, (scoreNum - 300) / 550))
+    : 0;
 
-        <div className="bg-[var(--color-surface)] rounded-xl p-5 sm:p-8 flex flex-col gap-6">
+  return (
+    <div className="min-h-screen bg-[#0b0e1a] text-[#e8e6f0]">
+      <header className="sticky top-0 z-20 bg-[#0b0e1a]/90 backdrop-blur-xl border-b border-white/10">
+        <div className="max-w-[560px] mx-auto px-5 py-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 font-bold tracking-tight">
+            <div className="w-8 h-8 rounded-[10px] bg-[#7c5cff] grid place-items-center font-extrabold text-white flex-none">
+              M
+            </div>
+            <div>
+              Midnight Credit
+              <small className="block font-mono font-semibold text-[9px] tracking-[.18em] text-[#8b8fa3] uppercase">
+                Built on Midnight
+              </small>
+            </div>
+          </div>
+          <span className="inline-flex px-3 py-1.5 rounded-full bg-[#38e5c0]/10 text-[#38e5c0] font-semibold text-[13px]">
+            {session ? `${session.walletName} · ${session.networkId}` : 'Preview'}
+          </span>
+        </div>
+      </header>
+
+      <main className="max-w-[560px] mx-auto px-5 pb-16">
+        <section className="text-center pt-9 pb-2">
+          <div className="font-mono font-semibold text-[10px] tracking-[.2em] uppercase text-[#8b8fa3]">
+            Private credit score
+          </div>
+          <div className="relative w-[216px] h-[216px] mx-auto mt-[18px] mb-1.5">
+            <svg width="216" height="216" viewBox="0 0 216 216" className="-rotate-90">
+              <circle cx="108" cy="108" r="98" fill="none" stroke="#1a1f33" strokeWidth="10" />
+              <circle
+                cx="108"
+                cy="108"
+                r="98"
+                fill="none"
+                stroke="#7c5cff"
+                strokeWidth="10"
+                strokeLinecap="round"
+                strokeDasharray="615.8"
+                strokeDashoffset={615.8 * (1 - ringPct)}
+                style={{ transition: 'stroke-dashoffset 1.1s cubic-bezier(.22,1,.36,1)' }}
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <div className="text-[64px] font-extrabold tracking-[-0.04em] leading-none tabular-nums">
+                {privateScore || '—'}
+              </div>
+              <div className="text-[#8b8fa3] text-[13px] mt-1">300 – 850</div>
+            </div>
+          </div>
+          <span className="inline-flex px-3 py-1 rounded-full bg-[#38e5c0]/10 text-[#38e5c0] font-semibold text-[13px]">
+            {result === null ? 'Private by design' : result ? 'Creditworthy' : 'Below threshold'}
+          </span>
+          <p className="text-[#8b8fa3] max-w-[340px] mx-auto mt-3.5">
+            Prove you clear a lending threshold, without revealing your actual
+            score. Lenders see the yes/no — never your history.
+          </p>
+        </section>
+
+        <div className="stats grid grid-cols-3 gap-px bg-white/10 border border-white/10 rounded-2xl overflow-hidden my-7">
+          <div className="bg-[#141826] py-4 px-3 text-center">
+            <b className="block text-[19px] tracking-tight tabular-nums">{threshold || '—'}</b>
+            <span className="text-[11px] text-[#8b8fa3]">Threshold</span>
+          </div>
+          <div className="bg-[#141826] py-4 px-3 text-center">
+            <b className="block text-[19px] tracking-tight">Ledger 9</b>
+            <span className="text-[11px] text-[#8b8fa3]">Network</span>
+          </div>
+          <div className="bg-[#141826] py-4 px-3 text-center">
+            <b className="block text-[19px] tracking-tight text-[#38e5c0]">Yes / No</b>
+            <span className="text-[11px] text-[#8b8fa3]">Public result</span>
+          </div>
+        </div>
+
+        <div className="bg-[#141826] border border-white/10 rounded-2xl p-5 flex flex-col gap-6">
           {!session && (
             <>
               <div>
@@ -377,12 +445,12 @@ function App() {
                 {/* Status inline, next to the buttons that caused it. The
                     below-card copies alone read as "click did nothing". */}
                 {notice && !error && (
-                  <p className="text-sm bg-white/5 rounded-md p-3" aria-live="polite">
+                  <p className="text-sm bg-[#1a1f33] border border-white/10 rounded-2xl p-4" aria-live="polite">
                     {notice}
                   </p>
                 )}
                 {error && (
-                  <div className="text-sm bg-red-400/10 rounded-md p-3 break-words" role="alert">
+                  <div className="text-sm bg-[#ff6b7a]/10 border border-[#ff6b7a]/20 rounded-2xl p-4 break-words" role="alert">
                     <p className="text-red-400">Error: {error.message}</p>
                     <p className="text-[var(--color-muted)] mt-1">{error.hint}</p>
                   </div>
@@ -567,12 +635,12 @@ function App() {
         </div>
 
         {notice && !error && (
-          <p className="text-sm mt-6 bg-white/5 rounded-md p-3" aria-live="polite">
+          <p className="text-sm mt-6 bg-[#1a1f33] border border-white/10 rounded-2xl p-4" aria-live="polite">
             {notice}
           </p>
         )}
         {error && (
-          <div className="text-sm mt-6 bg-red-400/10 rounded-md p-3 break-words" role="alert">
+          <div className="text-sm mt-6 bg-[#ff6b7a]/10 border border-[#ff6b7a]/20 rounded-2xl p-4 break-words" role="alert">
             <p className="text-red-400">Error: {error.message}</p>
             <p className="text-[var(--color-muted)] mt-1">{error.hint}</p>
             {!session && wallets.length > 0 && (
@@ -581,7 +649,7 @@ function App() {
                   <button
                     onClick={() => handleConnect(lastWallet)}
                     disabled={busy !== null}
-                    className="border border-white/20 rounded-md px-3 py-2 text-sm hover:border-white/40 transition disabled:opacity-50"
+                    className="bg-[#1a1f33] border border-white/10 rounded-full px-4 py-2 text-sm hover:border-white/40 transition disabled:opacity-50"
                   >
                     Retry {lastWallet.name}
                   </button>
@@ -593,7 +661,7 @@ function App() {
                       key={wallet.rdns}
                       onClick={() => handleConnect(wallet)}
                       disabled={busy !== null}
-                      className="border border-white/20 rounded-md px-3 py-2 text-sm hover:border-white/40 transition disabled:opacity-50"
+                      className="bg-[#1a1f33] border border-white/10 rounded-full px-4 py-2 text-sm hover:border-white/40 transition disabled:opacity-50"
                     >
                       Switch to {wallet.name}
                     </button>
@@ -602,11 +670,11 @@ function App() {
             )}
           </div>
         )}
-        <p className="text-xs text-[var(--color-muted)] mt-6">
+        <p className="text-xs text-[#8b8fa3] text-center mt-4">
           Test networks only (Preview / Preprod). Nothing here is deployed until you
           fund your wallet with tNIGHT, register for DUST, and approve a deploy yourself.
         </p>
-      </div>
+      </main>
     </div>
   );
 }
