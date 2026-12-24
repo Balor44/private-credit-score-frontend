@@ -1,4 +1,4 @@
-import type { InitialAPI, ConnectedAPI, Configuration } from '@midnight-ntwrk/dapp-connector-api';
+import type { InitialAPI, ConnectedAPI, Configuration } from '@midnightntwrk/dapp-connector-api';
 
 export interface WalletConnection {
   api: ConnectedAPI;
