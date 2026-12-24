@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import type { InitialAPI } from '@midnightntwrk/dapp-connector-api';
+import { useRef, useState } from 'react';
+import type { ConnectedAPI, InitialAPI } from '@midnightntwrk/dapp-connector-api';
 import { deployContract, findDeployedContract } from '@midnightntwrk/midnight-js-contracts';
 import { ContractState } from '@midnightntwrk/midnight-js-protocol/v9/compact-runtime';
 import { useWalletDetection } from './hooks/useWalletDetection';
@@ -16,6 +16,7 @@ import {
   connectWallet,
   defaultNetworkId,
   describeError,
+  freshWallet,
   KNOWN_WALLETS,
   NETWORKS,
   walletHint,
@@ -77,6 +78,14 @@ function App() {
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<PageError | null>(null);
   const [lastWallet, setLastWallet] = useState<InitialAPI | null>(null);
+  // Wallet approved, but providers not built yet because the private-state
+  // password was missing/invalid. Kept so finishing does not re-trigger
+  // the extension popup.
+  const [pending, setPending] = useState<{
+    wallet: InitialAPI;
+    api: ConnectedAPI;
+  } | null>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   const faucet = NETWORKS.find((n) => n.id === networkId)?.faucet;
 
@@ -97,27 +106,68 @@ function App() {
     // The DApp Connector API has no disconnect method; this is DApp-side
     // state reset. Private state stays encrypted in this browser.
     setSession(null);
+    setPending(null);
     setContract(null);
     setContractAddress('');
     setResult(null);
     setLastTx(null);
   }
 
+  async function finishConnect(wallet: InitialAPI, api: ConnectedAPI) {
+    const built = await buildProviders(api, networkId, password, wallet.rdns);
+    setPending(null);
+    setSession({
+      walletName: wallet.name,
+      networkId,
+      unshieldedAddress: built.unshieldedAddress,
+      providers: built.providers,
+      indexer: built.indexer,
+      proving: built.proving,
+    });
+    setNotice(`Connected to ${wallet.name} on ${networkId}. Proving ${built.proving}.`);
+  }
+
+  // Clicking Connect must trigger the wallet popup first. The private-state
+  // password only encrypts local state; gating connect() on it made the
+  // buttons look dead (no popup, error rendered below the card). Ask for
+  // the password after approval instead, keeping the ConnectedAPI pending.
   const handleConnect = (wallet: InitialAPI) =>
     run('connect', async () => {
-      if (!password) throw new Error('Enter a private-state password first.');
       setLastWallet(wallet);
-      const api = await connectWallet(wallet, networkId);
-      const built = await buildProviders(api, networkId, password, wallet.rdns);
-      setSession({
-        walletName: wallet.name,
-        networkId,
-        unshieldedAddress: built.unshieldedAddress,
-        providers: built.providers,
-        indexer: built.indexer,
-        proving: built.proving,
-      });
-      setNotice(`Connected to ${wallet.name} on ${networkId}. Proving ${built.proving}.`);
+      const fresh = freshWallet(wallet.rdns) ?? wallet;
+      setNotice(
+        `Opening ${fresh.name}… approve the connection in the extension popup ` +
+          `(check the toolbar icon if no popup appears).`,
+      );
+      const api = await connectWallet(fresh, networkId);
+      if (!password) {
+        setPending({ wallet: fresh, api });
+        setNotice(
+          `${fresh.name} approved. Now enter a private-state password above ` +
+            `and press "Finish connecting".`,
+        );
+        passwordRef.current?.focus();
+        return;
+      }
+      try {
+        await finishConnect(fresh, api);
+      } catch (err) {
+        // e.g. password too weak: keep the approved connection pending so
+        // fixing the password does not re-trigger the popup.
+        setPending({ wallet: fresh, api });
+        passwordRef.current?.focus();
+        throw err;
+      }
+    });
+
+  const handleFinish = () =>
+    run('connect', async () => {
+      if (!pending) throw new Error('Connect your wallet first.');
+      if (!password) {
+        passwordRef.current?.focus();
+        throw new Error('Enter a private-state password, then press "Finish connecting".');
+      }
+      await finishConnect(pending.wallet, pending.api);
     });
 
   const handleDeploy = () =>
@@ -257,6 +307,7 @@ function App() {
                 </label>
                 <input
                   id="password"
+                  ref={passwordRef}
                   type="password"
                   autoComplete="current-password"
                   value={password}
@@ -311,6 +362,30 @@ function App() {
                       </p>
                     </div>
                   ))
+                )}
+                {pending && (
+                  <button
+                    onClick={handleFinish}
+                    disabled={busy !== null}
+                    className={primaryClass}
+                  >
+                    {busy === 'connect'
+                      ? 'Finishing…'
+                      : `Finish connecting ${pending.wallet.name}`}
+                  </button>
+                )}
+                {/* Status inline, next to the buttons that caused it. The
+                    below-card copies alone read as "click did nothing". */}
+                {notice && !error && (
+                  <p className="text-sm bg-white/5 rounded-md p-3" aria-live="polite">
+                    {notice}
+                  </p>
+                )}
+                {error && (
+                  <div className="text-sm bg-red-400/10 rounded-md p-3 break-words" role="alert">
+                    <p className="text-red-400">Error: {error.message}</p>
+                    <p className="text-[var(--color-muted)] mt-1">{error.hint}</p>
+                  </div>
                 )}
                 <p className="text-xs text-[var(--color-muted)]">
                   You need tNIGHT registered for DUST in your wallet to pay fees

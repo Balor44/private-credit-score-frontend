@@ -94,10 +94,24 @@ export function findWallets(
   );
 }
 
+/**
+ * Re-read window.midnight at click time. Detection polling stops after
+ * 15s, and an extension reload can leave the captured InitialAPI object
+ * pointing at a dead context whose connect() never opens a popup.
+ * Always connect through the freshest injection for that rdns.
+ */
+export function freshWallet(rdns: string): InitialAPI | undefined {
+  return findWallets().find((wallet) => wallet.rdns === rdns);
+}
+
 export async function connectWallet(
   wallet: InitialAPI,
   networkId: NetworkId,
 ): Promise<ConnectedAPI> {
+  console.info(
+    `[private-credit] calling ${wallet.name}.connect('${networkId}') ` +
+      `(rdns ${wallet.rdns}, apiVersion ${wallet.apiVersion})`,
+  );
   const api = await wallet.connect(networkId);
   const status = await api.getConnectionStatus();
   if (status.status !== 'connected') {
