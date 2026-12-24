@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e1a">
+<title>Midnight Credit — private score, better borrowing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0e1a;--surface:#141826;--surface2:#1a1f33;--line:rgba(255,255,255,.08);--text:#e8e6f0;--muted:#8b8fa3;--accent:#7c5cff;--mint:#38e5c0;--danger:#ff6b7a;--amber:#ffb454;--r:16px}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font:400 15px/1.5 Inter,system-ui,sans-serif;overflow-x:hidden}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:0 20px calc(96px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:20;background:rgba(11,14,26,.88);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.hbar{max-width:560px;margin:0 auto;padding:14px 20px;padding-top:calc(14px + env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.02em}
+.mark{width:32px;height:32px;border-radius:10px;background:var(--accent);display:grid;place-items:center;font-weight:800;color:#fff;flex:none}
+.logo small{display:block;font:600 9px 'JetBrains Mono',monospace;letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
+.btn{min-height:48px;padding:0 20px;border-radius:999px;background:var(--accent);color:#fff;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .15s,opacity .15s}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:var(--surface2);border:1px solid var(--line);color:var(--text)}
+.btn.small{min-height:40px;padding:0 16px;font-size:14px}
+.eyebrow{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.view{display:none;animation:fade .28s ease}.view.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.hero{text-align:center;padding:36px 0 8px}
+.ringbox{position:relative;width:216px;height:216px;margin:18px auto 6px}
+.ringbox svg{transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:var(--surface2);stroke-width:10}
+.ring-fg{fill:none;stroke:var(--accent);stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset 1.1s cubic-bezier(.22,1,.36,1)}
+.ring-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.score-num{font-size:64px;font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.score-of{color:var(--muted);font-size:13px;margin-top:4px}
+.chip{display:inline-flex;padding:5px 12px;border-radius:999px;background:rgba(56,229,192,.12);color:var(--mint);font-weight:600;font-size:13px}
+.chip.violet{background:rgba(124,92,255,.16);color:#b7a6ff}.chip.grey{background:var(--surface2);color:var(--muted)}
+.hero p{color:var(--muted);max-width:340px;margin:14px auto 0}
+.hero .btn{margin-top:22px;width:100%;max-width:340px}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin:28px 0}
+.stat{background:var(--surface);padding:16px 12px;text-align:center}
+.stat b{display:block;font-size:19px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;color:var(--muted)}
+h2{font-size:17px;letter-spacing:-.02em;margin:28px 0 4px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.row{display:flex;align-items:center;gap:14px;padding:16px;min-height:64px;width:100%;text-align:left}
+.row+.row{border-top:1px solid var(--line)}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;font-weight:700;flex:none}
+.row .grow{flex:1;min-width:0}.row b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row small{color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .num{text-align:right;font-variant-numeric:tabular-nums}.row .num b{font-size:16px}
+.pos{color:var(--mint)}.neg{color:var(--danger)}
+.factor{padding:14px 16px}.factor+.factor{border-top:1px solid var(--line)}
+.factor .top{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+.factor .bar{height:4px;border-radius:99px;background:var(--surface2);margin-top:10px;overflow:hidden}
+.factor .bar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .8s cubic-bezier(.22,1,.36,1)}
+.factor small{color:var(--muted)}
+details{border-top:1px solid var(--line)}details:first-child{border-top:0}
+summary{padding:16px;cursor:pointer;font-weight:600;list-style:none;min-height:52px}
+summary::-webkit-details-marker{display:none}summary::after{content:'+';float:right;color:var(--muted)}
+details[open] summary::after{content:'–'}
+.seg{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px;margin:16px 0}
+.seg button{flex:1;min-height:40px;border-radius:999px;color:var(--muted);font-weight:600;font-size:14px}
+.seg button.on{background:var(--surface2);color:var(--text)}
+.personas{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+.personas button{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-size:13px;font-weight:600}
+.personas button.on{color:var(--text);border-color:var(--accent);background:rgba(124,92,255,.14)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(11,14,26,.92);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+.tabs button{min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--muted);font-size:11px;font-weight:600}
+.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs button.on{color:var(--text)}.tabs button.on svg{stroke:var(--accent)}
+.sheet-bg{position:fixed;inset:0;background:rgba(4,5,12,.66);z-index:30;opacity:0;pointer-events:none;transition:opacity .25s}
+.sheet-bg.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--surface);border-top:1px solid var(--line);border-radius:24px 24px 0 0;max-width:560px;margin:0 auto;padding:12px 20px calc(24px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .32s cubic-bezier(.22,1,.36,1);max-height:88dvh;overflow:auto}
+.sheet.on{transform:none}
+.grab{width:40px;height:4px;border-radius:99px;background:var(--surface2);margin:0 auto 18px}
+.sheet h3{font-size:20px;letter-spacing:-.02em;margin-bottom:4px}
+.wallet-opt{display:flex;align-items:center;gap:14px;width:100%;padding:16px;min-height:68px;border:1px solid var(--line);border-radius:var(--r);margin-top:10px;text-align:left;background:var(--bg)}
+.wallet-opt:active{border-color:var(--accent)}
+.wallet-opt .grow{flex:1}.wallet-opt small{color:var(--muted);display:block}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--surface2);flex:none}.dot.live{background:var(--mint)}
+input,select{width:100%;min-height:52px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:0 16px;margin-top:10px}
+input:focus,select:focus{outline:none;border-color:var(--accent)}
+.amount{font-size:32px;font-weight:700;text-align:center;min-height:72px;letter-spacing:-.03em}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
+.kv span{color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,16px);background:var(--surface2);border:1px solid var(--line);padding:12px 18px;border-radius:999px;z-index:40;opacity:0;pointer-events:none;transition:.3s;max-width:calc(100vw - 40px);text-align:center;font-size:14px}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.skel{border-radius:12px;background:linear-gradient(100deg,var(--surface) 40%,var(--surface2) 50%,var(--surface) 60%);background-size:200% 100%;animation:shimmer 1.2s infinite;height:64px;margin-top:10px}
+@keyframes shimmer{to{background-position:-200% 0}}
+.empty{text-align:center;color:var(--muted);padding:36px 20px}
+.note{font-size:12px;color:var(--muted);text-align:center;margin-top:16px}
+@media(min-width:720px){.wrap,.hbar,.tabs{max-width:640px}.hero{padding-top:48px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><div class="hbar">
+  <div class="logo"><div class="mark">M</div><div>Midnight Credit<small>Built on Midnight</small></div></div>
+  <button class="btn small" id="connectBtn">Connect wallet</button>
+</div></header>
+<main class="wrap">
+  <section class="view on" id="view-score">
+    <div class="hero">
+      <div class="eyebrow">Private credit score</div>
+      <div class="ringbox">
+        <svg width="216" height="216" viewBox="0 0 216 216"><circle class="ring-bg" cx="108" cy="108" r="98"/><circle class="ring-fg" id="ring" cx="108" cy="108" r="98" stroke-dasharray="615.8" stroke-dashoffset="615.8"/></svg>
+        <div class="ring-c"><div class="score-num" id="scoreNum">—</div><div class="score-of">300 – 850</div></div>
+      </div>
+      <span class="chip" id="tierChip">Demo profile</span>
+      <p>Your borrowing history across chains, scored privately. Lenders see your tier — never your history.</p>
+      <button class="btn" id="heroCta">Connect a wallet to check yours</button>
+      <div class="personas" id="personas"></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="stLtv">—</b><span>Max LTV</span></div>
+      <div class="stat"><b id="stRate">—</b><span>Rate discount</span></div>
+      <div class="stat"><b id="stLine">—</b><span>Credit line</span></div>
+    </div>
+    <h2>Why this score</h2><p class="sub">Demo data, labelled. Connect a wallet for a real scan where available.</p>
+    <div class="card" id="factors"></div>
+    <div class="card" style="margin-top:16px">
+      <details><summary>What lenders see</summary><div style="padding:0 16px 16px" id="lenderView"></div></details>
+      <details><summary>History by protocol</summary><div id="historyList"></div></details>
+    </div>
+    <p class="note">Demo market · mock prices · no real funds. Score runs locally in your browser.</p>
+  </section>
+  <section class="view" id="view-markets">
+    <h2 style="margin-top:28px;font-size:24px">Markets</h2>
+    <p class="sub">Supply to earn. Borrow against collateral — your tier sets your terms.</p>
+    <div class="stats" style="margin:16px 0">
+      <div class="stat"><b id="mCollat">$0</b><span>Collateral</span></div>
+      <div class="stat"><b id="mDebt">$0</b><span>Debt</span></div>
+      <div class="stat"><b id="mHealth">—</b><span>Health</span></div>
+    </div>
+    <div class="card" id="marketList"></div>
+    <p class="note">Tap a market to supply, borrow, repay or withdraw. Demo pools, mock prices.</p>
+  </section>
+  <section class="view" id="view-wallets">
+    <h2 style="margin-top:28px;font-size:24px">Wallets</h2>
+    <p class="sub">Link wallets across chains. Signing a challenge proves ownership — no transaction, no spend, addresses stay private.</p>
+    <button class="btn" style="width:100%" id="addWalletBtn">Connect wallet</button>
+    <h2>Linked</h2>
+    <div class="card" id="linkedList"></div>
+    <h2>Watch-only address</h2>
+    <p class="sub">No wallet handy? Paste any address to scan it. Watch-only — cannot prove ownership.</p>
+    <select id="watchChain"><option>EVM</option><option>Solana</option><option>Stellar</option><option>Cardano</option><option>Kaspa</option><option>Midnight</option></select>
+    <input id="watchAddr" placeholder="Paste address" autocomplete="off" spellcheck="false">
+    <button class="btn ghost" style="width:100%;margin-top:12px" id="watchBtn">Scan address</button>
+    <div id="scanResult"></div>
+    <p class="note">On mobile, injected wallets live inside wallet apps. Open this page in the MetaMask or Phantom in-app browser to connect, or use watch-only above.</p>
+  </section>
+  <section class="view" id="view-activity">
+    <h2 style="margin-top:28px;font-size:24px">Activity</h2>
+    <p class="sub">Everything this session, in order.</p>
+    <div class="card" id="activityList"></div>
+  </section>
+</main>
+<nav><div class="tabs" id="tabs">
+  <button data-tab="score" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Score</button>
+  <button data-tab="markets"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-8M22 19H2"/></svg>Markets</button>
+  <button data-tab="wallets"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M16 13h.01"/></svg>Wallets</button>
+  <button data-tab="activity"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Activity</button>
+</div></nav>
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheetBody"></div></div>
+<div class="toast" id="toast"></div>
+<script type="module">
+import * as C from '/src/core.js';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const fmt$=n=>'$'+Math.round(n).toLocaleString();
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let persona='ada', market=C.seedMarket(), userId='you';
+let linked=JSON.parse(localStorage.getItem('mc-linked')||'[]');
+let realHistories=[], activity=[];
+function log(t){activity.unshift({t,at:new Date()});renderActivity();}
+function toast(m){const el=$('#toast');el.textContent=m;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),3200);}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;
+  $$('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  $$('.view').forEach(v=>v.classList.toggle('on',v.id==='view-'+b.dataset.tab));scrollTo({top:0});});
+function goTab(t){document.querySelector(`#tabs [data-tab="${t}"]`).click();}
+function openSheet(html){$('#sheetBody').innerHTML=html;$('#sheet').classList.add('on');$('#sheetBg').classList.add('on');}
+function closeSheet(){$('#sheet').classList.remove('on');$('#sheetBg').classList.remove('on');}
+$('#sheetBg').onclick=closeSheet;
+function currentScore(){return C.computeScoreV2([...C.linkedHistories(C.CROSSCHAIN_PERSONAS[persona]),...realHistories]);}
+let shownScore=300;
+function renderScore(){
+  const r=currentScore(), terms=C.termsForTier(r.tier);
+  market.position(userId,r.tier);
+  const target=r.score??300, el=$('#scoreNum');
+  if(reduced||r.score==null){el.textContent=r.score??'—';shownScore=target;}
+  else{const from=shownScore,t0=performance.now();
+    requestAnimationFrame(function step(t){const p=Math.min(1,(t-t0)/900),e=1-Math.pow(1-p,3);
+      el.textContent=Math.round(from+(target-from)*e);
+      if(p<1)requestAnimationFrame(step);else shownScore=target;});}
+  const frac=r.score==null?0:(r.score-300)/550;
+  $('#ring').style.strokeDashoffset=615.8*(1-frac);
+  $('#ring').style.stroke=(r.tier==='A'||r.tier==='B')?'var(--mint)':r.tier==='C'?'var(--accent)':'var(--amber)';
+  const chip=$('#tierChip');
+  chip.textContent=r.score==null?'Unrated — no history yet':`Tier ${r.tier} · ${realHistories.length?'includes real scan':'demo profile'}`;
+  chip.className='chip '+(r.score==null?'grey':(r.tier==='A'||r.tier==='B')?'':'violet');
+  $('#stLtv').textContent=Math.round((0.65+terms.ltvBonus)*100)+'%';
+  $('#stRate').textContent=(terms.rateDiscount>=0?'−':'+')+Math.abs(Math.round(terms.rateDiscount*100))+'%';
+  $('#stLine').textContent=fmt$(terms.creditLineUsd);
+  $('#factors').innerHTML=r.factors.length?r.factors.map(f=>`
+    <div class="factor"><div class="top"><span>${f.name}</span><b class="${f.points<0?'neg':'pos'}">${f.points>0?'+':''}${f.points}</b></div>
+    <div class="bar"><i style="width:${f.max?Math.max(0,Math.min(100,f.points/f.max*100)):0}%"></i></div>
+    <small>${f.detail}</small></div>`).join('')
+    :'<div class="empty">Connect a wallet with borrowing history to build your score.</div>';
+  const proof=C.proveThreshold({score:r.score,threshold:680,secret:'demo-secret',epoch:1,verifier:'midnight-lending'});
+  $('#lenderView').innerHTML=`
+    <div class="kv"><span>Eligible (score ≥ 680)</span><b>${proof.eligible?'Yes':'No'}</b></div>
+    <div class="kv"><span>Tier disclosed</span><b>${proof.tier}</b></div>
+    <div class="kv"><span>Score / history</span><b>Never disclosed</b></div>
+    <p class="sub" style="margin-top:10px">${proof.note}</p>`;
+  const hs=[...C.linkedHistories(C.CROSSCHAIN_PERSONAS[persona]),...realHistories];
+  $('#historyList').innerHTML=hs.length?hs.map(h=>`
+    <div class="row"><div class="avatar">${h.chain[0]}</div><div class="grow">
+      <b>${(C.CROSSCHAIN_ADAPTERS.find(a=>a.id===h.protocolId)||{}).protocol||h.protocolId}</b>
+      <small>${h.chain} · ${h.loansRepaidOnTime}/${h.loansTaken} repaid on time ${h.real?'· REAL scan':'· demo'}</small></div>
+      <div class="num"><b>${fmt$(h.borrowedVolumeUsd)}</b><small>borrowed</small></div></div>`).join('')
+    :'<div class="empty">No history yet.</div>';
+  renderMarkets();
+}
+const names={ada:'Ada · strong',bola:'Bola · building',chidi:'Chidi · risky',newbie:'New wallet'};
+$('#personas').innerHTML=Object.keys(names).map(k=>`<button data-p="${k}" class="${k===persona?'on':''}">${names[k]}</button>`).join('');
+$('#personas').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;persona=b.dataset.p;
+  $$('#personas button').forEach(x=>x.classList.toggle('on',x===b));renderScore();log('Demo profile: '+names[persona]);};
+function renderMarkets(){
+  const p=market.position(userId), hf=market.healthFactor(userId);
+  $('#mCollat').textContent=fmt$(market.collateralUsd(userId));
+  $('#mDebt').textContent=fmt$(market.debtUsd(userId));
+  $('#mHealth').textContent=hf===Infinity?'—':hf.toFixed(2);
+  $('#marketList').innerHTML=Object.values(C.ASSETS).map(a=>{
+    const r=market.rates(a.symbol,p.tier);
+    return `<button class="row" data-sym="${a.symbol}"><div class="avatar">${a.symbol[0]}</div>
+      <div class="grow"><b>${a.symbol}</b><small>${a.name} · LTV ${Math.round((a.baseLtv+C.termsForTier(p.tier).ltvBonus)*100)}% for tier ${p.tier}</small></div>
+      <div class="num"><b class="pos">${(r.supplyApr*100).toFixed(1)}%</b><small>supply · borrow ${(r.borrowApr*100).toFixed(1)}%</small></div></button>`;}).join('');
+  $$('#marketList .row').forEach(b=>b.onclick=()=>marketSheet(b.dataset.sym));
+}
+function marketSheet(sym){
+  const a=C.ASSETS[sym],p=market.position(userId),r=market.rates(sym,p.tier);
+  let mode='supply';
+  openSheet(`<h3>${sym}</h3><p class="sub">${a.name} · mock price $${market.prices[sym]}</p>
+    <div class="seg" id="modeSeg">${['supply','borrow','repay','withdraw'].map(m=>`<button data-m="${m}" class="${m===mode?'on':''}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>
+    <input class="amount" id="amt" inputmode="decimal" placeholder="0" aria-label="Amount">
+    <div class="kv"><span>Supplied</span><b>${(p.supplied[sym]||0).toFixed(2)} ${sym}</b></div>
+    <div class="kv"><span>Borrowed</span><b>${(p.borrowed[sym]||0).toFixed(2)} ${sym}</b></div>
+    <div class="kv"><span>Supply APR</span><b class="pos">${(r.supplyApr*100).toFixed(2)}%</b></div>
+    <div class="kv"><span>Borrow APR (tier ${p.tier})</span><b>${(r.borrowApr*100).toFixed(2)}%</b></div>
+    <div class="kv"><span>Borrow capacity left</span><b>${fmt$(Math.max(0,market.borrowCapacityUsd(userId)-market.debtUsd(userId)))}</b></div>
+    <button class="btn" style="width:100%;margin-top:18px" id="doBtn">Supply</button>
+    <p class="note">Demo pool. No wallet transaction, no real funds.</p>`);
+  $('#modeSeg').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;mode=b.dataset.m;
+    $$('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));
+    $('#doBtn').textContent=mode[0].toUpperCase()+mode.slice(1);};
+  $('#doBtn').onclick=()=>{const amt=parseFloat($('#amt').value);
+    try{market[mode](userId,sym,amt);log(`${mode} ${amt} ${sym} (demo pool)`);
+      toast(mode[0].toUpperCase()+mode.slice(1)+' successful — demo');closeSheet();renderScore();}
+    catch(err){toast(err.message);}};
+}
+const walletDefs=[
+ {id:'evm',name:'MetaMask / EVM wallet',chain:'EVM',desc:'Ethereum, Base, Arbitrum…',detect:()=>!!window.ethereum,install:'https://metamask.io/download/'},
+ {id:'solana',name:'Phantom / Solana wallet',chain:'Solana',desc:'Kamino, MarginFi, Solend history',detect:()=>!!(window.solana||(window.phantom&&window.phantom.solana)),install:'https://phantom.com/download'},
+ {id:'lace',name:'Lace — Midnight / Cardano',chain:'Midnight',desc:'Your Midnight identity wallet',detect:()=>!!((window.cardano&&window.cardano.lace)||window.midnight),install:'https://www.lace.io/'},
+ {id:'kasware',name:'Kasware — Kaspa',chain:'Kaspa',desc:'Kaskad lending history',detect:()=>!!window.kasware,install:'https://www.kasware.xyz/'},
+];
+function saveLinked(){localStorage.setItem('mc-linked',JSON.stringify(linked));}
+function renderLinked(){
+  $('#linkedList').innerHTML=linked.length?linked.map((w,i)=>`
+    <div class="row"><div class="avatar">${w.chain[0]}</div><div class="grow">
+      <b>${C.shortenAddress(w.address)}</b><small>${w.chain} · ${w.verified?'ownership proven by signature':'watch-only'}${w.scan?' · '+w.scan:''}</small></div>
+      <button class="btn ghost small" data-unlink="${i}">Remove</button></div>`).join('')
+    :'<div class="empty">No wallets linked yet.</div>';
+  $$('#linkedList [data-unlink]').forEach(b=>b.onclick=()=>{
+    const w=linked.splice(+b.dataset.unlink,1)[0];
+    realHistories=realHistories.filter(h=>h.address!==w.address);
+    saveLinked();renderLinked();renderScore();log('Removed '+w.chain+' wallet');});
+  $('#connectBtn').textContent=linked.length?C.shortenAddress(linked[0].address):'Connect wallet';
+}
+async function scanEvm(address){
+  const res=await fetch(`https://api.morpho.org/v0/blue/users/${address}/positions?active_only=false`);
+  if(!res.ok)throw new Error('Morpho API '+res.status);
+  const h=C.morphoPositionsToHistory(await res.json(),address);
+  realHistories=realHistories.filter(x=>x.address!==address);
+  if(h.positionCount>0)realHistories.push(h);
+  return h;
+}
+async function addWallet(chain,address,verified){
+  if(linked.some(w=>w.chain===chain&&w.address.toLowerCase()===address.toLowerCase())){toast('Already linked');return;}
+  const w={chain,address,verified,scan:'scanning…'};linked.push(w);saveLinked();renderLinked();
+  log(`${verified?'Connected':'Watching'} ${chain} ${C.shortenAddress(address)}`);
+  if(chain==='EVM'){
+    try{const h=await scanEvm(address);
+      w.scan=h.positionCount?`REAL Morpho: ${h.positionCount} position(s)`:'REAL Morpho scan: no positions found';
+      log(w.scan);}catch(e){w.scan='Morpho scan failed — demo score only';log('Morpho scan failed: '+e.message);}
+  }else w.scan='demo scan (adapter roadmap in ARCHITECTURE)';
+  saveLinked();renderLinked();renderScore();toast(w.scan);
+}
+async function connectWallet(id){
+  const challenge=C.createLinkChallenge('midnight-credit',Date.now());
+  try{
+    if(id==='evm'){
+      if(!window.ethereum)throw new Error('No EVM wallet detected in this browser');
+      const accounts=await window.ethereum.request({method:'eth_requestAccounts'});
+      await window.ethereum.request({method:'personal_sign',params:[challenge,accounts[0]]});
+      await addWallet('EVM',accounts[0],true);
+    }else if(id==='solana'){
+      const provider=(window.phantom&&window.phantom.solana)||window.solana;
+      if(!provider)throw new Error('No Solana wallet detected');
+      const res=await provider.connect();
+      if(provider.signMessage)await provider.signMessage(new TextEncoder().encode(challenge));
+      await addWallet('Solana',res.publicKey.toString(),true);
+    }else if(id==='lace'){
+      const lace=window.cardano&&window.cardano.lace;
+      if(!lace)throw new Error('Lace not detected');
+      const api=await lace.enable();
+      let addrs=[];try{addrs=await api.getUsedAddresses();}catch(e){}
+      await addWallet('Midnight',(addrs&&addrs[0])||'lace-connected',true);
+    }else if(id==='kasware'){
+      if(!window.kasware)throw new Error('Kasware not detected');
+      const accounts=await window.kasware.requestAccounts();
+      await addWallet('Kaspa',accounts[0],true);
+    }
+    closeSheet();goTab('wallets');
+  }catch(e){toast(e.message||'Connection cancelled');log('Wallet connect: '+(e.message||'cancelled'));}
+}
+function connectSheet(){
+  openSheet(`<h3>Connect wallet</h3>
+    <p class="sub">Read-only + one signature to prove ownership. No transaction, no spend.</p>
+    ${walletDefs.map(w=>{const live=w.detect();return `
+      <button class="wallet-opt" data-w="${w.id}"><div class="avatar">${w.chain[0]}</div>
+      <div class="grow"><b>${w.name}</b><small>${w.desc}</small></div>
+      <span class="dot ${live?'live':''}"></span><small>${live?'Detected':'Not installed'}</small></button>`;}).join('')}
+    <p class="note">Not installed? Tap a wallet for its download page. On mobile, open this site inside the MetaMask or Phantom app browser — or paste an address in Wallets for a watch-only scan.</p>`);
+  $$('#sheetBody [data-w]').forEach(b=>b.onclick=()=>{
+    const w=walletDefs.find(x=>x.id===b.dataset.w);
+    if(w.detect())connectWallet(w.id);else window.open(w.install,'_blank');});
+}
+$('#connectBtn').onclick=connectSheet;
+$('#addWalletBtn').onclick=connectSheet;
+$('#heroCta').onclick=connectSheet;
+$('#watchBtn').onclick=async()=>{
+  const chain=$('#watchChain').value,v=C.validateAddress(chain,$('#watchAddr').value);
+  if(!v.ok){toast(v.error);return;}
+  $('#scanResult').innerHTML='<div class="skel"></div><div class="skel"></div>';
+  await addWallet(chain,v.address,false);
+  $('#scanResult').innerHTML='';goTab('score');
+};
+function renderActivity(){
+  $('#activityList').innerHTML=activity.length?activity.map(a=>`
+    <div class="row"><div class="grow"><b style="white-space:normal">${a.t}</b>
+    <small>${a.at.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</small></div></div>`).join('')
+    :'<div class="empty">Nothing yet. Connect a wallet or try a market.</div>';
+}
+renderLinked();renderScore();renderActivity();
+log('Demo loaded — mock market, no real funds');
+</script></body></html>
