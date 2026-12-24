@@ -1,8 +1,10 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
 @import "tailwindcss";
 
 :root {
   --color-bg: #0b0e1a;
   --color-surface: #141826;
+  --color-surface2: #1a1f33;
   --color-text: #e8e6f0;
   --color-muted: #8b8fa3;
   --color-accent: #7c5cff;
@@ -13,10 +15,11 @@
 body {
   background: var(--color-bg);
   color: var(--color-text);
-  font-family: 'Inter', system-ui, sans-serif;
+  font: 400 15px/1.5 Inter, system-ui, sans-serif;
+  overflow-x: hidden;
 }
 
-select option {
-  background: var(--color-surface);
-  color: var(--color-text);
-}
+.font-mono { font-family: 'JetBrains Mono', monospace; }
+select option { background: var(--color-surface); color: var(--color-text); }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

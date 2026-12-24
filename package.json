@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test src/lib/wallet.test.ts"
+    "test": "node --test src/lib/wallet.test.ts",
+    "prebuild": "node scripts/copy-zk-artifacts.mjs",
+    "predev": "node scripts/copy-zk-artifacts.mjs"
   },
   "dependencies": {
     "@midnight-ntwrk/compact-runtime": "0.22.0",
