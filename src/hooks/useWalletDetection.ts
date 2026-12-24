@@ -3,11 +3,14 @@ import type { InitialAPI } from '@midnightntwrk/dapp-connector-api';
 import { findWallets } from '../lib/wallet';
 
 /**
- * Wallets inject window.midnight asynchronously (and Lace uses a fresh UUID
- * key per page load), so poll briefly instead of reading once on mount.
+ * Wallets inject window.midnight asynchronously (Lace uses a fresh UUID key
+ * per page load, 1AM answers to window.midnight['1am']), so poll briefly
+ * instead of reading once on mount. `scanDone` flips after the poll window
+ * so the page can distinguish "still looking" from "no wallet installed".
  */
-export function useWalletDetection(): InitialAPI[] {
+export function useWalletDetection(): { wallets: InitialAPI[]; scanDone: boolean } {
   const [wallets, setWallets] = useState<InitialAPI[]>([]);
+  const [scanDone, setScanDone] = useState(false);
 
   useEffect(() => {
     const scan = () =>
@@ -20,12 +23,16 @@ export function useWalletDetection(): InitialAPI[] {
       });
     scan();
     const timer = window.setInterval(scan, 500);
-    const stop = window.setTimeout(() => window.clearInterval(timer), 15_000);
+    const stop = window.setTimeout(() => {
+      window.clearInterval(timer);
+      scan();
+      setScanDone(true);
+    }, 15_000);
     return () => {
       window.clearInterval(timer);
       window.clearTimeout(stop);
     };
   }, []);
 
-  return wallets;
+  return { wallets, scanDone };
 }

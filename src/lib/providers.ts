@@ -103,13 +103,25 @@ export interface BuiltProviders {
   providers: CreditScoreProviders;
   indexer: IndexerChoice;
   unshieldedAddress: string;
+  /** Where proving happens for this wallet, for display. */
+  proving: string;
 }
 
 export async function buildProviders(
   api: ConnectedAPI,
   networkId: NetworkId,
   password: string,
+  walletRdns: string,
 ): Promise<BuiltProviders> {
+  // Proving is delegated to the wallet through getProvingProvider. 1AM
+  // proves in-browser; Lace forwards to its configured proof server.
+  // Older Lace builds (< 2.1.0) do not expose the method at all.
+  if (typeof api.getProvingProvider !== 'function') {
+    throw new Error(
+      'This wallet build does not expose getProvingProvider, so it cannot prove ' +
+        'for this page. Update the wallet, or connect with 1AM instead.',
+    );
+  }
   // The private-state store only checks the password on its first write,
   // which happens after a deploy transaction has already landed. Check now.
   validatePassword(password);
@@ -139,8 +151,8 @@ export async function buildProviders(
       indexer.indexerWsUri,
     ),
     zkConfigProvider,
-    // Proving goes through the wallet, which forwards to the proof server
-    // in its Midnight settings (http://localhost:6300 by default).
+    // Proving goes through the wallet's getProvingProvider: in-browser
+    // with 1AM, forwarded to the local proof server with Lace.
     proofProvider: await dappConnectorProofProvider(
       api,
       zkConfigProvider,
@@ -152,5 +164,12 @@ export async function buildProviders(
     config: { networkId, ttlSeconds: 3600 },
   };
 
-  return { providers, indexer, unshieldedAddress };
+  const proving =
+    walletRdns === 'com.midnight.1am'
+      ? 'in your browser via 1AM (no proof server)'
+      : walletRdns === 'io.lace.wallet'
+        ? 'via Lace to its proof server (localhost:6300 by default)'
+        : 'via the connected wallet';
+
+  return { providers, indexer, unshieldedAddress, proving };
 }

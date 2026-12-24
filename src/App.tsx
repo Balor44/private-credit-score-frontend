@@ -12,10 +12,14 @@ import {
 } from './lib/contract';
 import { buildProviders, type IndexerChoice } from './lib/providers';
 import {
+  classifyError,
   connectWallet,
   defaultNetworkId,
   describeError,
+  KNOWN_WALLETS,
   NETWORKS,
+  walletHint,
+  type ErrorKind,
   type NetworkId,
 } from './lib/wallet';
 
@@ -25,6 +29,13 @@ interface Session {
   unshieldedAddress: string;
   providers: CreditScoreProviders;
   indexer: IndexerChoice;
+  proving: string;
+}
+
+interface PageError {
+  message: string;
+  kind: ErrorKind;
+  hint: string;
 }
 
 type Busy = 'connect' | 'deploy' | 'join' | 'check' | 'read' | null;
@@ -51,7 +62,7 @@ const secondaryClass =
   'w-full border border-white/20 rounded-md py-3 font-medium hover:border-white/40 transition disabled:opacity-50';
 
 function App() {
-  const wallets = useWalletDetection();
+  const { wallets, scanDone } = useWalletDetection();
   const [networkId, setNetworkId] = useState<NetworkId>(defaultNetworkId);
   const [password, setPassword] = useState('');
   const [session, setSession] = useState<Session | null>(null);
@@ -64,7 +75,8 @@ function App() {
   const [lastTx, setLastTx] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PageError | null>(null);
+  const [lastWallet, setLastWallet] = useState<InitialAPI | null>(null);
 
   const faucet = NETWORKS.find((n) => n.id === networkId)?.faucet;
 
@@ -75,7 +87,7 @@ function App() {
     try {
       await action();
     } catch (err) {
-      setError(describeError(err));
+      setError({ message: describeError(err), ...classifyError(err) });
     } finally {
       setBusy(null);
     }
@@ -94,23 +106,25 @@ function App() {
   const handleConnect = (wallet: InitialAPI) =>
     run('connect', async () => {
       if (!password) throw new Error('Enter a private-state password first.');
+      setLastWallet(wallet);
       const api = await connectWallet(wallet, networkId);
-      const built = await buildProviders(api, networkId, password);
+      const built = await buildProviders(api, networkId, password, wallet.rdns);
       setSession({
         walletName: wallet.name,
         networkId,
         unshieldedAddress: built.unshieldedAddress,
         providers: built.providers,
         indexer: built.indexer,
+        proving: built.proving,
       });
-      setNotice(`Connected to ${wallet.name} on ${networkId}.`);
+      setNotice(`Connected to ${wallet.name} on ${networkId}. Proving ${built.proving}.`);
     });
 
   const handleDeploy = () =>
     run('deploy', async () => {
       if (!session) throw new Error('Connect your wallet first.');
       const score = parseUint16('Private score', privateScore);
-      setNotice('Deploying… approve in Lace and keep this page open until it finishes.');
+      setNotice(`Deploying… approve in ${session.walletName} and keep this page open until it finishes.`);
       const deployed = await deployContract(session.providers, {
         compiledContract: compiledCreditScore,
         privateStateId: PRIVATE_STATE_ID,
@@ -190,7 +204,7 @@ function App() {
       if (stored === null || stored.repaymentScore !== score) {
         await store.set(PRIVATE_STATE_ID, { repaymentScore: score });
       }
-      setNotice('Proving locally via Lace + proof server… approve in Lace, keep this page open.');
+      setNotice(`Proving ${session.proving}… approve in ${session.walletName}, keep this page open.`);
       const tx = await contract.callTx.checkCreditworthiness(BigInt(thresholdValue));
       setLastTx(`tx ${tx.public.txId} · block ${tx.public.blockHeight}`);
       await readPublicState(contractAddress);
@@ -216,8 +230,8 @@ function App() {
                 <label htmlFor="network" className="block text-sm mb-2">
                   Network
                   <span className="block text-xs text-[var(--color-muted)] mt-1">
-                    Set Lace to the same network. Preview needs no indexer token;
-                    Preprod needs a Blockfrost project ID in .env.local.
+                    Set your wallet to the same network. Preview needs no indexer
+                    token; Preprod needs a Blockfrost project ID in .env.local.
                   </span>
                 </label>
                 <select
@@ -254,26 +268,52 @@ function App() {
 
               <div className="flex flex-col gap-3">
                 {wallets.length === 0 ? (
-                  <p className="text-sm text-[var(--color-muted)]">
-                    No Midnight wallet detected. Install Lace, unlock it, set it to{' '}
-                    {networkId}, then reload this page.
-                  </p>
+                  <div className="text-sm text-[var(--color-muted)]">
+                    <p>
+                      {scanDone
+                        ? 'No Midnight wallet detected in this browser.'
+                        : 'Looking for Midnight wallets…'}
+                    </p>
+                    <p className="mt-2">
+                      Install{' '}
+                      {KNOWN_WALLETS.map((w, i) => (
+                        <span key={w.rdns}>
+                          {i > 0 ? ' or ' : ''}
+                          <a
+                            href={w.installUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="underline text-[var(--color-verified)]"
+                          >
+                            {w.label}
+                          </a>
+                        </span>
+                      ))}
+                      , unlock it, set it to {networkId}, then reload this page. 1AM is
+                      recommended: it proves in your browser, so there is no proof
+                      server to run.
+                    </p>
+                  </div>
                 ) : (
-                  wallets.map((wallet) => (
-                    <button
-                      key={`${wallet.rdns}-${wallet.apiVersion}`}
-                      onClick={() => handleConnect(wallet)}
-                      disabled={busy !== null}
-                      className={primaryClass}
-                    >
-                      {busy === 'connect'
-                        ? 'Connecting…'
-                        : `Connect ${wallet.name} (${wallet.rdns})`}
-                    </button>
+                  wallets.map((wallet, index) => (
+                    <div key={`${wallet.rdns}-${wallet.apiVersion}`}>
+                      <button
+                        onClick={() => handleConnect(wallet)}
+                        disabled={busy !== null}
+                        className={index === 0 ? primaryClass : secondaryClass}
+                      >
+                        {busy === 'connect' && lastWallet?.rdns === wallet.rdns
+                          ? 'Connecting…'
+                          : `Connect ${wallet.name}`}
+                      </button>
+                      <p className="text-xs text-[var(--color-muted)] mt-1">
+                        {walletHint(wallet)}
+                      </p>
+                    </div>
                   ))
                 )}
                 <p className="text-xs text-[var(--color-muted)]">
-                  You need tNIGHT registered for DUST in Lace to pay fees
+                  You need tNIGHT registered for DUST in your wallet to pay fees
                   {faucet ? (
                     <>
                       {' '}
@@ -288,8 +328,7 @@ function App() {
                       </a>
                     </>
                   ) : null}
-                  . Proving uses the proof server in Lace settings
-                  (http://localhost:6300 by default).
+                  .
                 </p>
               </div>
             </>
@@ -303,7 +342,7 @@ function App() {
                 </p>
                 <p className="text-sm break-all font-mono">{session.unshieldedAddress}</p>
                 <p className="text-xs text-[var(--color-muted)] mt-2">
-                  Indexer: {session.indexer.source}
+                  Indexer: {session.indexer.source} · Proving {session.proving}
                 </p>
                 {session.indexer.warning && (
                   <p className="text-xs text-amber-300 bg-amber-300/10 rounded-md p-3 mt-2">
@@ -458,13 +497,39 @@ function App() {
           </p>
         )}
         {error && (
-          <p className="text-red-400 text-sm mt-6 bg-red-400/10 rounded-md p-3 break-words">
-            Error: {error}
-          </p>
+          <div className="text-sm mt-6 bg-red-400/10 rounded-md p-3 break-words" role="alert">
+            <p className="text-red-400">Error: {error.message}</p>
+            <p className="text-[var(--color-muted)] mt-1">{error.hint}</p>
+            {!session && wallets.length > 0 && (
+              <div className="flex flex-wrap gap-2 mt-3">
+                {lastWallet && (
+                  <button
+                    onClick={() => handleConnect(lastWallet)}
+                    disabled={busy !== null}
+                    className="border border-white/20 rounded-md px-3 py-2 text-sm hover:border-white/40 transition disabled:opacity-50"
+                  >
+                    Retry {lastWallet.name}
+                  </button>
+                )}
+                {wallets
+                  .filter((w) => w.rdns !== lastWallet?.rdns)
+                  .map((wallet) => (
+                    <button
+                      key={wallet.rdns}
+                      onClick={() => handleConnect(wallet)}
+                      disabled={busy !== null}
+                      className="border border-white/20 rounded-md px-3 py-2 text-sm hover:border-white/40 transition disabled:opacity-50"
+                    >
+                      Switch to {wallet.name}
+                    </button>
+                  ))}
+              </div>
+            )}
+          </div>
         )}
         <p className="text-xs text-[var(--color-muted)] mt-6">
           Test networks only (Preview / Preprod). Nothing here is deployed until you
-          fund Lace with tNIGHT, register for DUST, and approve a deploy yourself.
+          fund your wallet with tNIGHT, register for DUST, and approve a deploy yourself.
         </p>
       </div>
     </div>

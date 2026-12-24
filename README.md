@@ -13,8 +13,10 @@ React + Vite + TypeScript, Midnight Academy design (`#0b0e1a` / `#7c5cff` /
   current stack below. Dev server serves the page and the ZK assets.
 - **Not deployed, and not yet run end-to-end against a live wallet.**
   Nothing has been submitted to any network. The first real deploy/call
-  happens when Balor funds Lace with tNIGHT, registers it for DUST, starts
-  the proof server, and approves the transactions himself (steps below).
+  happens when Balor funds a wallet (1AM recommended, Lace fallback) with
+  tNIGHT, registers it for DUST, and approves the transactions himself
+  (steps below). A headless deploy path also exists in the contract repo
+  (`scripts/deploy-headless.ts`), so a stuck Lace sync cannot block it.
 - Test networks only: **Preview** (default) or **Preprod**. No mainnet,
   no real funds, no secrets in this repo.
 
@@ -27,7 +29,7 @@ React + Vite + TypeScript, Midnight Academy design (`#0b0e1a` / `#7c5cff` /
 | Compact toolchain / language | 0.37.0 / 0.29 |
 | Compact runtime | 0.22.0 |
 | Ledger | 9 (`ledger-v9`, `onchain-runtime-v4`) |
-| Proof server | 9.0.2 at `http://localhost:6300` (via Lace settings) |
+| Proving | Wallet `getProvingProvider`: in-browser with 1AM; Lace forwards to proof server 9.0.2 at `http://localhost:6300` |
 | Node.js | >= 22.12 |
 
 Reference: <https://docs.midnight.network/guides/browser-dapp>
@@ -43,12 +45,17 @@ Reference: <https://docs.midnight.network/guides/browser-dapp>
   `keys/`, `zkir/` and `compiler/` are copied to `public/credit-score/`
   so the page serves them from its own origin for `FetchZkConfigProvider`.
 - `src/lib/wallet.ts` — finds wallets in `window.midnight` by `rdns` +
-  `apiVersion` 4.x (Lace = `io.lace.wallet`; the UUID key changes every
-  page load), then `connect(networkId)` and verifies connection status.
+  `apiVersion` 4.x (1AM = `com.midnight.1am`, listed first; Lace =
+  `io.lace.wallet`, fallback; any other 4.x wallet after those; the UUID
+  key changes every page load), dedupes by rdns, then
+  `connect(networkId)` and verifies connection status + network.
+  `classifyError` turns failures (wrong network, sync stall, rejection,
+  proving, funds) into a hint plus retry / switch-wallet actions.
 - `src/lib/providers.ts` — builds the six Midnight.js providers:
   wallet bridge (`createLedger9WalletProvider` /
   `createLedger9MidnightProvider`, hex ↔ Ledger 9 handles),
-  `dappConnectorProofProvider` (proving via Lace → local proof server),
+  `dappConnectorProofProvider` (proving via the wallet's
+  `getProvingProvider`: in-browser on 1AM, local proof server on Lace),
   `FetchZkConfigProvider` at `<origin>/credit-score`,
   `levelPrivateStateProvider` (password + `accountId` = unshielded
   address; encrypted IndexedDB), `indexerPublicDataProvider`, and
@@ -57,7 +64,8 @@ Reference: <https://docs.midnight.network/guides/browser-dapp>
   the witness (reads the score from private state only), and the
   `CompiledContract` binding.
 - `src/App.tsx` — network select (Preview default / Preprod),
-  private-state password, connect Lace, deploy, join by address,
+  private-state password, wallet picker (1AM first, Lace fallback),
+  deploy, join by address,
   set private score + public threshold, call `checkCreditworthiness`,
   read the public boolean back via the indexer
   (`queryContractState` + generated `ledger()` decoder).
@@ -83,11 +91,14 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # tsc -b && vite build
 npm run lint
+npm test           # wallet detection / error classification unit tests
 ```
 
-### 1. Proof server (required for proving)
+### 1. Proving (1AM: nothing to run; Lace: local proof server)
 
-Lace forwards proving requests to the proof server address in its
+With **1AM** proving runs in your browser via `getProvingProvider` —
+skip this section. Lace forwards proving requests to the proof server
+address in its
 Midnight settings, `http://localhost:6300` by default. Run proof
 server 9.0.2 locally with Docker:
 
@@ -105,12 +116,13 @@ authentication. In Lace: Settings → Midnight → proof server
 
 ### 2. Wallet + funds (testnet only)
 
-1. Install Lace, create/unlock a wallet, switch it to **Preview**
+1. Install **1AM** (recommended, <https://1am.xyz>) or Lace,
+   create/unlock a wallet, switch it to **Preview**
    (or Preprod if you are testing there).
 2. Get tNIGHT from the faucet for that network:
    - Preview: <https://midnight-tmnight-preview.nethermind.dev/>
    - Preprod: <https://midnight-tmnight-preprod.nethermind.dev/>
-3. Register the tNIGHT for **DUST** generation in Lace and wait for a
+3. Register the tNIGHT for **DUST** generation in the wallet and wait for a
    DUST balance — every deploy and call pays its fee in DUST.
 
 ### 3. Indexer
@@ -138,18 +150,21 @@ authentication. In Lace: Settings → Midnight → proof server
 
 ## Test it end-to-end (Balor)
 
-1. Start the proof server (above) and confirm `curl` prints `9.0.2`.
+1. Lace only: start the proof server (above), confirm `curl` prints
+   `9.0.2`. With 1AM there is nothing to start.
 2. `npm install && npm run dev`, open the printed URL.
-3. Leave the network on **Preview**; make sure Lace is also on Preview,
-   unlocked, funded with tNIGHT and showing a DUST balance.
+3. Leave the network on **Preview**; make sure the wallet is also on
+   Preview, unlocked, funded with tNIGHT and showing a DUST balance.
 4. Enter a private-state password that satisfies the hint, then
-   **Connect Lace**. Approve in Lace. You should see your unshielded
-   address and "Indexer: Midnight-hosted Preview indexer (no token)".
+   **Connect 1AM** (or Lace). Approve in the wallet. You should see
+   your unshielded address, the indexer source and where proving runs.
+   If a wallet stalls syncing, the error panel offers retry or
+   switch-wallet instead of leaving you stuck.
 5. Set your private score (e.g. `750`) and **Deploy new contract**.
-   Approve in Lace; keep the page open until the contract address
-   appears. Copy the address.
+   Approve in the wallet; keep the page open until the contract
+   address appears. Copy the address.
 6. Set a threshold below your score (e.g. `500`) and
-   **Check creditworthiness**. Approve in Lace. Expect
+   **Check creditworthiness**. Approve in the wallet. Expect
    "Creditworthy: true" with a tx id + block height, read back from the
    indexer. Try a threshold above your score (e.g. `800`) to see
    `false`. Your score itself never appears on-chain.
@@ -157,7 +172,7 @@ authentication. In Lace: Settings → Midnight → proof server
    contract address, **Join contract** — your stored score is restored
    and the public result is read back.
 8. Optional Preprod run: set the Blockfrost lines in `.env.local`,
-   restart dev, switch both the page and Lace to Preprod, fund from the
+   restart dev, switch both the page and wallet to Preprod, fund from the
    Preprod faucet, repeat. A Preview contract address does not exist on
    Preprod.
 
